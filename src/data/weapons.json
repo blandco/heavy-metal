@@ -1,0 +1,11 @@
+{
+  "rivetGun": {
+    "name": "Rivet Gun",
+    "fireIntervalTicks": 7,
+    "bulletSpeed": 430,
+    "bulletRadius": 3,
+    "damage": 10,
+    "range": 460,
+    "spreadDegrees": 1.5
+  }
+}

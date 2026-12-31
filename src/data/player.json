@@ -1,0 +1,7 @@
+{
+  "speed": 125,
+  "acceleration": 1500,
+  "radius": 12,
+  "muzzleForward": 22,
+  "muzzleSide": 6
+}
