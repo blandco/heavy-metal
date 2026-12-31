@@ -13,11 +13,22 @@ import { text } from '../scenes/ui';
 import { services } from '../services';
 import { settings, type Quality } from '../settings';
 import { FixedStepper } from '../sim/stepper';
+import { BEHAVIORS } from '../sim/enemies';
+import type { LevelData } from '../sim/level';
 import type { EnemyKind, SimEvent } from '../sim/types';
 import { VIEW_H, VIEW_W, World } from '../sim/world';
 import { DebugPanel } from './debug-panel';
 
-const ATLASES = ['heroes', 'enemies', 'props', 'terrain', 'fx'];
+const ATLASES = ['heroes', 'enemies', 'props', 'terrain', 'foundry', 'fx'];
+/** The same room, dressed for each shaft. */
+const ROOMS: Record<string, LevelData> = {
+  stage: artRoom,
+  'foundry room': {
+    ...artRoom, theme: 'foundry', boss: 'foundryHeart', pads: { 1: 'chain', 2: 'lift', 3: 'switches', 4: 'overheat' },
+    zones: [{ fromRow: 0, floor: 'iron', ambient: '#5a5866', lamps: 1 }],
+    rows: artRoom.rows.map((row, r) => (r === 6 ? '#.>>>..r.b.d.h.==X=#' : r === 11 ? '##....^^^..vvv....##' : row.replaceAll('~', 's'))),
+  },
+};
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 let ambient = 0.3;
 
@@ -35,8 +46,8 @@ class StageScene extends Phaser.Scene {
     super('stage');
   }
 
-  create(): void {
-    this.world = new World(artRoom, 2);
+  create(data: { room?: string }): void {
+    this.world = new World(ROOMS[data.room ?? 'stage']!, 2);
     this.world.godMode = true;
     // Keep the camera still so the whole set stays in view.
     this.world.cameraLocked = true;
@@ -164,11 +175,11 @@ function button(parent: string, label: string, onClick: (b: HTMLButtonElement) =
   return b;
 }
 
-const tabs = ['stage', ...ATLASES].map((name) => button('tabs', name, () => show(name)));
+const tabs = [...Object.keys(ROOMS), ...ATLASES].map((name) => button('tabs', name, () => show(name)));
 function show(name: string): void {
   tabs.forEach((t) => t.setAttribute('aria-pressed', String(t.textContent === name)));
   for (const key of ['stage', 'gallery', 'hud']) game.scene.stop(key);
-  if (name === 'stage') game.scene.start('stage');
+  if (name in ROOMS) game.scene.start('stage', { room: name });
   else game.scene.start('gallery', { atlas: name });
 }
 tabs[0]!.setAttribute('aria-pressed', 'true');
@@ -180,6 +191,9 @@ const effects: Record<string, (x: number, y: number) => SimEvent> = {
   'Wall break': (x, y) => ({ type: 'tileBroken', x, y, tile: '%' }),
   'Drill erupts': (x, y) => ({ type: 'drillErupt', x, y }),
   Geyser: (x, y) => ({ type: 'geyser', x, y: y + 90 }),
+  'Slag shell lands': (x, y) => ({ type: 'lobLanded', x, y: y + 90, radius: 30 }),
+  'Boss armor cracks': (x, y) => ({ type: 'bossCracked', x, y }),
+  'Boss changes stage': (x, y) => ({ type: 'bossStage', x, y }),
   Splash: (x, y) => ({ type: 'splash', x, y: y + 90, big: true }),
   'Player hurt': (x, y) => ({ type: 'playerHurt', x, y, player: 0 }),
   'Module pickup': (x, y) => ({ type: 'moduleCollected', x, y, module: 'coil' }),
@@ -198,7 +212,7 @@ button('effects', 'Bullet ring', () => stage.world.ring(VIEW_W / 2, stage.world.
 button('effects', 'Full sequence', () => {
   if (!stage.world.sequence) stage.world.grantAllModules();
 });
-for (const kind of ['walker', 'turret', 'drill', 'cart', 'target'] as const) button('spawns', kind, () => stage.spawn(kind));
+for (const kind of Object.keys(BEHAVIORS) as EnemyKind[]) button('spawns', kind, () => stage.spawn(kind));
 button('spawns', 'boss', () => stage.world.skipToBoss());
 button('spawns', 'clear', () => {
   stage.world.enemies.count = 0;

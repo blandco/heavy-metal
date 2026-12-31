@@ -13,7 +13,7 @@ export interface LevelData {
   music?: { level: string; boss: string };
   /** Which challenge each pad digit starts. */
   pads?: Record<string, string>;
-  /** Shown once the shaft is cleared. */
+  /** Shown once the shaft is cleared: on the ride down, or as the ending of the last one. */
   outro?: string;
   parSeconds?: number;
   /** Rows are counted from the bottom, where the players start. */
@@ -35,11 +35,27 @@ export interface Placement {
   y: number;
 }
 
-/** hp null means indestructible; "heavy" tiles ignore primary weapons. */
-const TILES: Record<string, { solid: boolean; hp: number | null; heavy?: boolean }> = {
+interface TileRule {
+  solid: boolean;
+  /** null means indestructible. */
+  hp: number | null;
+  /** Ignores primary weapons. */
+  heavy?: boolean;
+  /** Hurts players who step in it. */
+  burns?: boolean;
+  /** Direction a conveyor carries players. */
+  push?: readonly [number, number];
+}
+
+const TILES: Record<string, TileRule> = {
   '.': { solid: false, hp: null },
   '~': { solid: false, hp: null },
   ',': { solid: false, hp: null },
+  's': { solid: false, hp: null, burns: true },
+  '^': { solid: false, hp: null, push: [0, -1] },
+  'v': { solid: false, hp: null, push: [0, 1] },
+  '<': { solid: false, hp: null, push: [-1, 0] },
+  '>': { solid: false, hp: null, push: [1, 0] },
   '=': { solid: false, hp: null },
   '|': { solid: false, hp: null },
   '#': { solid: true, hp: null },
@@ -50,6 +66,7 @@ type Entity = { enemy: EnemyKind; tile?: string } | { pickup: PickupKind; tile?:
 
 /** Letters that place something, and the tile left under it (plain floor unless given). */
 export const ENTITIES: Record<string, Entity> = {
+  B: { enemy: 'bearer' }, L: { enemy: 'lobber' }, M: { enemy: 'mite' },
   W: { enemy: 'walker' }, T: { enemy: 'turret' }, D: { enemy: 'drill' },
   x: { enemy: 'powder' }, X: { enemy: 'powder', tile: '=' }, V: { enemy: 'powder', tile: '|' },
   r: { pickup: 'rivetGun' }, b: { pickup: 'brineCutter' }, d: { pickup: 'charges' }, h: { pickup: 'armor' },
@@ -105,7 +122,12 @@ export class Level {
 
   /** Open floor that is safe to stand on. */
   safeAt(col: number, row: number): boolean {
-    return !this.solidAt(col, row);
+    const tile = TILES[this.tileAt(col, row)]!;
+    return !tile.solid && !tile.burns;
+  }
+
+  ruleAtPoint(x: number, y: number): TileRule {
+    return TILES[this.tileAtPoint(x, y)]!;
   }
 
   solidAtPoint(x: number, y: number): boolean {

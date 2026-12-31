@@ -16,6 +16,7 @@ All art loads from atlases in `public/atlases`. Replace a sheet, keep its frame 
 | `enemies` | yes | Machines and the boss |
 | `props` | yes | Crystals, crates, modules, pickups, pads, pipes, the cannon |
 | `terrain` | yes | Floors, walls, rubble |
+| `foundry` | yes | Shaft Two: its tileset, machines, challenge props and boss |
 | `fx` | no | Bullets, flashes, explosions, smoke, glows |
 
 Each lit atlas is three files: `name.png`, `name_n.png` and `name.json` (Phaser JSON hash). The normal map must have the same size and layout as the color sheet. To add an atlas, list it in `src/data/atlases.json`.
@@ -40,6 +41,8 @@ Ramps run dark to light. The source is `tools/art/palette.mjs`.
 | --- | --- | --- |
 | salt | `#6f868e` `#90a6ab` `#b7c7c7` `#d5dfdc` `#f3f6f0` | Salt floors, rubble |
 | rock | `#122a35` `#1c3d49` `#2a5560` `#3d6f78` `#5b9096` | Tunnels, walls |
+| iron | `#15181f` `#242934` `#383e4b` `#565d6b` `#838b98` | Foundry floors and wall tops |
+| brick | `#1e1212` `#33201d` `#4b2f28` `#694538` `#8c6350` | Foundry wall faces, hot rooms |
 | water | `#062630` `#0c3a46` `#17606c` `#2f8f95` `#7fd0cb` | Reference for the water shader |
 | orange | `#6e2a0c` `#b84a0c` `#ee6a14` `#ff8f33` `#ffc27a` | Player 1, hazards, modules |
 | teal | `#0a3440` `#125260` `#1f7f88` `#39a9aa` `#8fdcd2` | Player 2 trim, tanks |
@@ -76,7 +79,7 @@ Ramps run dark to light. The source is `tools/art/palette.mjs`.
 | `crate_0`, `pillar_0`, `target_0` | 40x56 | 1 | 20, 34 |
 | `module_{coil, lens, piston, core}` | 40x40 | 1 | 20, 27 |
 | `pickup_{rivetGun, brineCutter, charges, armor}` | 40x40 | 1 | 20, 27 |
-| `pad_{shatter, nest, flood, cart, done}` | 56x48 | 1 | 28, 28 |
+| `pad_{shatter, nest, flood, cart, chain, lift, switches, overheat, done}` | 56x48 | 1 | 28, 28 |
 | `charge_0` | 24x32 | 1 | 12, 22 |
 | `cannon_0` | 128x80 | 1 | center |
 | `pipe_v_0` | 40x128 | 1 | center |
@@ -85,6 +88,22 @@ Ramps run dark to light. The source is `tools/art/palette.mjs`.
 | `wall_face_{n}`, `wall_cracked_{n}`, `rubble_{n}` | 32x32 | 4 variants | tile |
 | `rail_h`, `rail_v` | 32x32 | 1 | tile |
 | `wall_edge_{mask}` | 32x32 | 1 to 7: north 1, east 2, west 4 | tile |
+
+The `foundry` atlas has the same tile frames in its own look, with floors `floor_iron_{n}`, `floor_grate_{n}` and `floor_brick_{n}`, its own `pillar_0` and `crystal_{n}`, and these:
+
+| Frame name | Size | Count | Anchor |
+| --- | --- | --- | --- |
+| `belt_{n, s, w or e}_{n}` | 32x32 | 4; the pattern moves 4 pixels a frame | tile |
+| `bearer_walk_{dir}_{n}` | 64x64 | 6 | 32, 42 |
+| `lobber_idle_{dir}_0`, `lobber_aim_{dir}_0` | 64x64 | 1 | 32, 42 |
+| `mite_run_{dir}_{n}` | 32x32 | 4 | 16, 21 |
+| `husk_0` | 64x64 | 1 | 32, 42 |
+| `shell_0` | 20x24 | 1 | 10, 15 |
+| `generator_{n}` | 72x64 | 4 | 36, 40 |
+| `switch_{off, next, done}_0` | 40x40 | 1 | 20, 22 |
+| `crucible_idle_{n}`, `crucible_cracked_{n}` | 144x128 | 4 each | 72, 80 |
+| `core_walk_{n}`, `core_enraged_{n}` | 96x96 | 6 each | 48, 62 |
+| `core_leap_0` | 96x96 | 1 | 48, 62 |
 
 `{gun}` is `rivet`, `cutter` or `breaker`. Player 2 uses `hero2_` with the same names. Legs and torso are separate because aim and movement are independent; recoil and bobbing move the torso in code.
 
@@ -117,6 +136,7 @@ These are unlit and centered on their position. The game tints the white ones.
 | `shadow` | 48x28 | 1 | yes |
 | `warn` | 48x32 | 1 | yes |
 | `blast` | 192x192, radius 90 | 1 | yes |
+| `pour_{n}` | 62x64, tiles downward | 4 | no |
 | `white` | 8x8 | 1 | yes |
 | `spark` | 3x3 | 1 | yes |
 | `pixel` | 2x2 | 1 | yes |

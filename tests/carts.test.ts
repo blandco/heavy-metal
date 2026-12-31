@@ -24,7 +24,7 @@ describe('powder carts', () => {
     const w = room();
     w.godMode = true;
     const [a] = [0, 1, 2].map((i) => w.spawnEnemy('powder', 100 + i * 80, w.camY + 60, false)!);
-    w.detonate(a!, cfg.blastRadius, cfg.blastDamage);
+    w.detonate(a!, cfg.blastRadius, cfg.blastDamage, 'cart');
     run(w, cfg.chainFuseTicks * 2 + 4);
     expect(eventsOf(w, 'explosion')).toHaveLength(3);
   });
@@ -34,7 +34,7 @@ describe('powder carts', () => {
     const p = w.players[0]!;
     expose(w);
     const cart = w.spawnEnemy('powder', p.x, p.y - 50, false)!;
-    w.detonate(cart, cfg.blastRadius, cfg.blastDamage);
+    w.detonate(cart, cfg.blastRadius, cfg.blastDamage, 'cart');
     expect(p.hits).toBe(1);
   });
 

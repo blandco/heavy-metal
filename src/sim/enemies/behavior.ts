@@ -21,7 +21,7 @@ export interface Behavior {
   onDeath?(e: Enemy, world: World, source: DamageSource): boolean;
 }
 
-export type DamageSource = 'shot' | 'breaker' | 'charge' | 'cart';
+export type DamageSource = 'shot' | 'breaker' | 'charge' | 'cart' | 'mite';
 
 export function setState(e: Enemy, state: Enemy['state'], timer: number): void {
   e.state = state;

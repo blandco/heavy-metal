@@ -131,6 +131,20 @@ export function buildFx() {
     if (d > 90) return 0;
     return d > 87 ? (Math.floor(((Math.atan2(y, x) + Math.PI) / (Math.PI * 2)) * 32) % 2 ? 1 : 0.35) : 0.1;
   });
+  // Falling slag, tiled down a lane. Columns run at their own speeds.
+  for (let f = 0; f < 4; f++) {
+    fx[`pour_${f}`] = new Sprite(62, 64);
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 62; x++) {
+        const edge = Math.min(x, 61 - x) - 1.5 - Math.sin((y / 64) * Math.PI * 4 + f * 1.57 + (x < 31 ? 0 : 2)) * 1.6;
+        if (edge < 0) continue;
+        const band = Math.floor(x / 4);
+        const streak = (((y - f * 16 * (1 + (band % 3 === 0 ? 1 : 0)) + rand(band, 71) * 64) % 64) + 64) % 64;
+        const v = edge < 3 ? 1 : streak < 14 ? 3 : streak < 30 ? 2 : rand(band, 72) > 0.7 ? 1 : 2;
+        fx[`pour_${f}`].set(x, y, hex(['#b84a0c', '#d94a0a', '#ff7a1a', '#ffd873'][v]));
+      }
+    }
+  }
   fx.burst_0 = comicBurst(372, 128, 17, 3);
   fx.burst_1 = comicBurst(492, 172, 21, 8);
   const hot = ['#8a1408', '#ffa63d', '#1a0b0a', '#6e1a0c'];

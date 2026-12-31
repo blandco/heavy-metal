@@ -2,10 +2,11 @@ import data from '../../data/enemies.json';
 import type { Enemy, EnemyKind } from '../types';
 import type { World } from '../world';
 import type { Behavior } from './behavior';
+import { bearer, husk, lobber, mite } from './foundry';
 import { cart, drill, target, turret, walker } from './mine';
 import { powder } from './powder';
 
-export const BEHAVIORS: Record<EnemyKind, Behavior> = { walker, turret, drill, target, cart, powder };
+export const BEHAVIORS: Record<EnemyKind, Behavior> = { walker, turret, drill, target, cart, powder, bearer, lobber, mite, husk };
 
 export const enemyRadius = (kind: EnemyKind): number => data[kind].radius;
 

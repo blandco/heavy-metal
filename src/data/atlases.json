@@ -1,5 +1,5 @@
 {
-  "lit": ["heroes", "enemies", "props", "terrain"],
+  "lit": ["heroes", "enemies", "props", "terrain", "foundry"],
   "unlit": ["fx"],
   "fonts": ["small", "medium", "big", "chrome"]
 }

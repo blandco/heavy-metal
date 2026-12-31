@@ -3,7 +3,7 @@ import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 
 
-const names = readFileSync('src/data/atlases.json', 'utf8').match(/heroes|enemies|props|terrain|fx/g);
+const names = readFileSync('src/data/atlases.json', 'utf8').match(/heroes|enemies|props|terrain|foundry|fx/g);
 
 describe.each([...new Set(names)])('atlas %s', (name) => {
   it('has something drawn in every frame', () => {

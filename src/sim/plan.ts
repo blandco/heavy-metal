@@ -1,5 +1,6 @@
 import { BOSSES, type BossId } from './bosses';
 import { isChallenge, type ChallengeKind } from './challenges';
+import { BEHAVIORS } from './enemies';
 import type { LevelData, LevelPlan } from './level';
 
 /** Checks the names a level uses, so a typo fails at once and says what is wrong. */
@@ -11,5 +12,6 @@ export function planLevel(data: LevelData): LevelPlan {
     if (!isChallenge(kind)) throw new Error(`${data.name}: no challenge called "${kind}"`);
     pads[digit] = kind;
   }
+  for (const { kind } of data.waves) if (!(kind in BEHAVIORS)) throw new Error(`${data.name}: no enemy called "${kind}"`);
   return { boss: boss as BossId, pads };
 }

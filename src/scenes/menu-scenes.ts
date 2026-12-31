@@ -3,6 +3,7 @@ import { GAME_CONFIG } from '../config/game.config';
 import titleLevel from '../data/levels/title.json';
 import { WorldView } from '../render/world-view';
 import { applyDisplaySettings } from '../display';
+import { LEVELS, deepestReached } from '../levels';
 import { MAX_SCORES, insertScore, loadScores, rankOf, saveScores } from '../scores';
 import { services } from '../services';
 import { saveSettings, settings, type Quality } from '../settings';
@@ -10,7 +11,7 @@ import { FixedStepper } from '../sim/stepper';
 import { IDLE_INPUT } from '../sim/types';
 import { World } from '../sim/world';
 import type { Device } from '../input/input-hub';
-import type { GameResult } from './game-scene';
+import type { GameResult, GameStart } from './game-scene';
 import { ImpactWords, type ImpactSpot } from './impact-words';
 import { COLOR, MenuList, text, type MenuItem } from './ui';
 
@@ -72,6 +73,8 @@ export class TitleScene extends Phaser.Scene {
   private metalWords!: ImpactWords;
   private shade!: Phaser.GameObjects.Rectangle;
   private onMain = false;
+  /** The shaft to start from. */
+  private shaft = 0;
   /** Ticks into the hidden mode's entrance, or null when it is not playing. */
   private entrance: number | null = null;
 
@@ -181,18 +184,29 @@ export class TitleScene extends Phaser.Scene {
     }
     if (metal) this.put(320, 200, 'small', 'One life. No shield. No continues.', COLOR.orange);
     else this.put(320, 176, 'small', 'The machines took the salt mine. Go down and shut off the core.', COLOR.teal);
-    this.list(metal ? 218 : 196, [
+    const deepest = deepestReached();
+    this.shaft = Math.min(this.shaft, deepest);
+    const shafts: MenuItem[] = deepest === 0 ? [] : [{
+      label: () => `< ${LEVELS[this.shaft]!.name} >`,
+      change: (d) => (this.shaft = (this.shaft + d + deepest + 1) % (deepest + 1)),
+    }];
+    const start: MenuItem[] = [
+
       {
         label: () => (metal ? 'Start loud' : 'Start'),
         choose: (e) => {
           if (metal) services.audio.playMetalShout();
           else services.audio.playAnnouncer();
-          this.scene.start('game', { device: e.device, mode: services.mode });
+          this.scene.start('game', { devices: [e.device], mode: services.mode, level: this.shaft } satisfies GameStart);
         },
       },
+    ];
+    this.list(metal ? 216 : 194, [
+      ...start,
+      ...shafts,
       { label: () => 'High scores', choose: () => this.showScores() },
       { label: () => 'Settings', choose: () => this.showSettings() },
-    ]);
+    ], shafts.length ? (metal ? 19 : 22) : 22);
     this.put(320, 292, 'small', 'WASD move  Q/E aim  Space fire  Shift charge  Esc pause', COLOR.white);
     this.put(320, 308, 'small', 'Gamepad: sticks move and aim, triggers fire', COLOR.white);
     this.put(320, 324, 'small', 'Player 2 can join any time: press start', COLOR.teal);
@@ -324,11 +338,11 @@ export class ResultScene extends Phaser.Scene {
   }
 
   private heading(): void {
-    const { cleared, bonus, score, mode } = this.result;
+    const { cleared, bonus, score, mode, ending } = this.result;
     const metal = mode === 'metal';
     const story = metal
       ? (cleared ? 'The mine is slag. They heard it on the surface.' : 'Not loud enough.')
-      : (cleared ? 'The core is dark. The mine is quiet again.' : 'Below, the machines keep digging.');
+      : (cleared ? ending : 'Below, the machines keep digging.');
     text(this, 320, 24, metal ? 'chrome' : 'big', cleared ? 'Shaft clear' : 'Game over').setOrigin(0.5, 0);
     text(this, 320, 73, 'small', story).setOrigin(0.5, 0);
     if (bonus) {

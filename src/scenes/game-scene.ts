@@ -1,17 +1,18 @@
 import Phaser from 'phaser';
 import { GameAudio } from '../audio/game-audio';
-import saltMine from '../data/levels/salt-mine.json';
 import playerData from '../data/player.json';
 import { DebugPanel } from '../debug/debug-panel';
 import type { Device } from '../input/input-hub';
+import { LEVELS, recordReached } from '../levels';
 import { LIFT } from '../render/depth';
 import { WorldView } from '../render/world-view';
 import { services } from '../services';
 import { TICK_RATE } from '../sim/constants';
 import { FixedStepper } from '../sim/stepper';
 import type { PlayerInput } from '../sim/types';
-import { World, type Mode } from '../sim/world';
+import { World, type Carry, type Mode } from '../sim/world';
 import type { HudScene } from './hud-scene';
+import type { LiftRide } from './lift-scene';
 
 const END_DELAY_SECONDS = 3;
 /** Stops a fire button held at the moment of death from skipping the countdown. */
@@ -23,8 +24,21 @@ export interface GameResult {
   mode: Mode;
   players: number;
   bonus: World['bonus'];
+  /** What clearing the last shaft led to. */
+  ending: string;
   /** False once debug commands were used, which keeps the run off the score table. */
   ranked: boolean;
+}
+
+export interface GameStart {
+  /** One per player. */
+  devices: Device[];
+  mode?: Mode;
+  /** Index into LEVELS. */
+  level?: number;
+  /** Given when riding down from the shaft above. */
+  carry?: Carry;
+  ranked?: boolean;
 }
 
 /** Runs the rules at 60Hz and passes what happened to the view, HUD and audio. */
@@ -37,6 +51,8 @@ export class GameScene extends Phaser.Scene {
   private debug!: DebugPanel;
   private devices!: Device[];
   private endLeft = 0;
+  private levelIndex = 0;
+  private ranked = true;
   /** Players whose controller has gone. */
   private lost = new Set<number>();
   /** Those we have already paused for, so it happens once and not on every frame. */
@@ -47,10 +63,13 @@ export class GameScene extends Phaser.Scene {
     super('game');
   }
 
-  create(data: { device: Device; mode?: Mode }): void {
+  create(data: GameStart): void {
     const { audio, input } = services;
-    this.devices = [data.device ?? 'keyboard'];
-    this.world = new World(saltMine, 1, (Math.random() * 2 ** 31) | 0, data.mode);
+    this.devices = [...data.devices];
+    this.levelIndex = data.level ?? 0;
+    this.ranked = data.ranked ?? true;
+    recordReached(this.levelIndex);
+    this.world = new World(LEVELS[this.levelIndex]!, 1, (Math.random() * 2 ** 31) | 0, data.mode, data.carry);
     this.view = new WorldView(this, this.world);
     this.stepper = new FixedStepper();
     this.sound_ = new GameAudio(audio);
@@ -178,9 +197,18 @@ export class GameScene extends Phaser.Scene {
 
   private finish(): void {
     const { world } = this;
+    const cleared = world.status === 'cleared';
+    const mode = world.metal ? 'metal' : 'normal';
+    const ranked = this.ranked && !this.debug.used;
+    const below = this.levelIndex + 1;
+    if (cleared && below < LEVELS.length) {
+      // Reached, even if they stop here.
+      recordReached(below);
+      this.scene.start('lift', { level: below, carry: world.pack(), devices: this.devices, mode, bonus: world.bonus, ranked } satisfies LiftRide);
+      return;
+    }
     const result: GameResult = {
-      cleared: world.status === 'cleared', score: world.score.value, mode: world.metal ? 'metal' : 'normal', players: world.players.length,
-      bonus: world.bonus, ranked: !this.debug.used,
+      cleared, score: world.score.value, mode, players: world.players.length, bonus: world.bonus, ending: world.level.data.outro ?? '', ranked,
     };
     this.scene.start('result', result);
   }

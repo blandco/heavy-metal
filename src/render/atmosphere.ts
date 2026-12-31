@@ -17,13 +17,13 @@ export class Atmosphere {
   private readonly shafts: Phaser.GameObjects.Image[];
   private readonly pipes: Phaser.GameObjects.Image[];
 
-  constructor(scene: Phaser.Scene) {
+  constructor(scene: Phaser.Scene, theme: { dust: number; shaft: number }) {
     this.motes = Array.from({ length: QUALITY.high.dust }, (_, i) => ({
-      image: scene.add.image(0, 0, 'fx', i % 4 ? 'pixel' : 'spark').setScrollFactor(0).setDepth(DEPTH.dust).setTint(0xe8f2ee).setVisible(false),
+      image: scene.add.image(0, 0, 'fx', i % 4 ? 'pixel' : 'spark').setScrollFactor(0).setDepth(DEPTH.dust).setTint(theme.dust).setVisible(false),
       x: Math.random() * VIEW_W, y: Math.random() * VIEW_H, depth: 0.8 + Math.random() * 0.8, phase: Math.random() * 6,
     }));
     this.shafts = [90, 300, 520].map((x) =>
-      scene.add.image(x, 0, 'fx', 'shaft').setScrollFactor(0).setDepth(DEPTH.shafts).setBlendMode(Phaser.BlendModes.ADD).setAngle(14).setScale(1.5, 1.9));
+      scene.add.image(x, 0, 'fx', 'shaft').setScrollFactor(0).setDepth(DEPTH.shafts).setBlendMode(Phaser.BlendModes.ADD).setAngle(14).setScale(1.5, 1.9).setTint(theme.shaft));
     // Pipes stay at the edges and faint, so they never hide a threat.
     this.pipes = [0, 1, 2, 3].map((i) =>
       scene.add.image(i % 2 ? VIEW_W - 2 : 2, 0, 'props', 'pipe_v_0').setScrollFactor(0).setDepth(DEPTH.foreground).setTint(0x24363f).setAlpha(0.85));

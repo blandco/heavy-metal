@@ -1,6 +1,7 @@
 {
   "speed": 125,
   "waterSpeedScale": 0.75,
+  "beltSpeed": 52,
   "acceleration": 1500,
   "radius": 11,
   "hurtRadius": 8,

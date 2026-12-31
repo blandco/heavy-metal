@@ -5,5 +5,27 @@
     "homeY": 78, "introTicks": 130, "restTicks": 50, "defeatTicks": 170, "enrageFraction": 0.5,
     "sweep": { "ticks": 270, "intervalTicks": 9, "enragedIntervalTicks": 7, "bulletSpeed": 118, "enragedBulletSpeed": 140, "arms": 3, "armSpread": 0.62, "swing": 0.95, "aimedShotTicks": 48, "driftRange": 150 },
     "charge": { "trackTicks": 40, "trackMaxTicks": 130, "trackSpeed": 4, "lockTicks": 26, "speed": 430, "stopY": 268, "stuckTicks": 55, "returnTicks": 80, "ringBullets": 14, "bulletSpeed": 110, "enragedRepeats": 2 }
+  },
+  "foundryHeart": {
+    "crucible": {
+      "name": "The Foundry Heart", "short": "the Crucible",
+      "hint": "Blow up carts beside it to crack its armor",
+      "hp": 1350, "halfWidth": 62, "halfHeight": 40, "points": 5000, "homeY": 66,
+      "introTicks": 130, "defeatTicks": 170, "enrageFraction": 0.5,
+      "armor": 0.3, "crackTicks": 330, "driftRange": 190, "driftSpeed": 0.011, "restTicks": 45,
+      "spray": { "ticks": 230, "intervalTicks": 34, "enragedIntervalTicks": 26, "bullets": 5, "spread": 0.27, "bulletSpeed": 122 },
+      "carts": { "ticks": 250, "count": 2, "enragedCount": 3, "gapTicks": 70, "max": 4, "y": 144 },
+      "pour": { "warnTicks": 58, "pourTicks": 72, "lanes": 3, "enragedLanes": 4, "laneWidth": 62 }
+    },
+    "burstTicks": 170,
+    "core": {
+      "name": "The Core", "short": "the Core",
+      "hp": 1950, "halfWidth": 26, "halfHeight": 24, "points": 10000,
+      "introTicks": 0, "defeatTicks": 190, "enrageFraction": 0.5,
+      "stalk": { "ticks": 200, "speed": 92, "enragedSpeed": 122, "distance": 130, "shotGapTicks": 44, "bulletSpeed": 135, "spread": [-0.2, 0, 0.2] },
+      "spiral": { "warnTicks": 32, "ticks": 170, "intervalTicks": 8, "arms": 3, "enragedArms": 4, "turn": 0.19, "bulletSpeed": 98 },
+      "leap": { "warnTicks": 44, "airTicks": 34, "repeats": 2, "enragedRepeats": 3, "radius": 46, "ringBullets": 14, "bulletSpeed": 104, "stuckTicks": 52 },
+      "restTicks": 40
+    }
   }
 }

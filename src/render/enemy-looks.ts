@@ -62,6 +62,31 @@ export const ENEMY_LOOKS: Record<EnemyKind, Look> = {
     sprite.show('target_0', x, y, actorDepth(y, f.camY), { glow: 0.7 + Math.sin(f.time * 9 + e.id) * 0.3, flash: e.flash > 0 });
     f.rig.add(x, y - 6, 80, 0x86eadb, 0.9, 2);
   },
+  bearer(sprite, e, f, { x, y }) {
+    sprite.use('foundry', sprites.machine.origin);
+    const aiming = e.state === 'aim';
+    const step = Math.floor(e.anim / sprites.bearer.pixelsPerFrame) % sprites.bearer.walkFrames;
+    sprite.show(`bearer_walk_${DIR_NAMES[e.dir]}_${step}`, x, y, actorDepth(y, f.camY), { glow: aiming ? 0.7 + flicker(f.time * 32) * 0.3 : 0.6, flash: e.flash > 0 });
+    f.rig.add(x, y - 10, aiming ? 90 : 50, 0xff5a2a, aiming ? 1 : 0.45, aiming ? 2 : 0.4);
+  },
+  lobber(sprite, e, f, { x, y }) {
+    sprite.use('foundry', sprites.machine.origin);
+    const aiming = e.state === 'aim';
+    sprite.show(`lobber_${aiming ? 'aim' : 'idle'}_${DIR_NAMES[e.dir]}_0`, x, y, actorDepth(y, f.camY), { glow: aiming ? 0.75 + flicker(f.time * 32) * 0.25 : 0.7, flash: e.flash > 0 });
+    f.rig.add(x, y - 18, aiming ? 110 : 62, 0xff8a2a, aiming ? 1.1 : 0.6, aiming ? 2 : 0.6);
+  },
+  mite(sprite, e, f, { x, y }) {
+    sprite.use('foundry', sprites.mite.origin);
+    const lit = e.state === 'fuse';
+    sprite.show(`mite_run_${DIR_NAMES[e.dir]}_${Math.floor(e.anim / sprites.mite.pixelsPerFrame) % sprites.mite.frames}`, x, y, actorDepth(y, f.camY),
+      { glow: 0.9, flash: e.flash > 0 || (lit && e.timer % 6 < 3), shadow: 0.5 });
+    f.rig.add(x, y - 4, lit ? 90 : 40, 0xffa63d, lit ? 1.2 : 0.5, lit ? 2.5 : 0.3);
+  },
+  husk(sprite, e, f, { x, y }) {
+    sprite.use('foundry', sprites.machine.origin);
+    sprite.show('husk_0', x, y, actorDepth(y, f.camY), { glow: 0.6 + Math.sin(f.time * 5 + e.id) * 0.3, flash: e.flash > 0 });
+    f.rig.add(x, y - 6, 74, 0xff8f33, 0.8, 1.5);
+  },
 };
 
 const rolling = (e: Enemy) => Math.floor(e.anim / sprites.cart.frameTicks) % sprites.cart.frames;

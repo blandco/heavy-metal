@@ -21,7 +21,7 @@ import { createRng } from './rng';
 import { Score, clearBonus, type ClearBonus } from './scoring';
 import { BreakerSequence } from './sequence';
 import {
-  IDLE_INPUT, type Bullet, type Charge, type Enemy, type EnemyBullet, type EnemyKind, type Moving,
+  IDLE_INPUT, type Bullet, type Charge, type Enemy, type EnemyBullet, type EnemyKind, type Lob, type Moving,
   type Pickup, type PickupKind, type Player, type PlayerInput, type SimEvent,
 } from './types';
 
@@ -68,6 +68,7 @@ export class World {
   readonly enemyBullets = new Pool<EnemyBullet>(320, () => ({ ...point(), vx: 0, vy: 0, radius: ENEMY_BULLET_RADIUS, age: 0 }));
   readonly enemies = new Pool<Enemy>(64, createEnemy);
   readonly charges = new Pool<Charge>(12, () => ({ ...point(), vx: 0, vy: 0, fuse: 0 }));
+  readonly lobs = new Pool<Lob>(24, () => ({ ...point(), fromX: 0, fromY: 0, toX: 0, toY: 0, age: 0, ticks: 1, radius: 0 }));
   readonly pickups = new Pool<Pickup & { homing: boolean }>(48, () => ({
     x: 0, y: 0, kind: 'charges', ticksLeft: 0, age: 0, homing: false,
   }));
@@ -178,7 +179,9 @@ export class World {
   }
 
   /** Who a machine goes for. */
-  targetFor(e: Enemy): { x: number; y: number } | null {
+  targetFor(e: Enemy): { x: number; y: number; radius?: number } | null {
+    const { decoy } = this.challenges;
+    if (decoy && e.challenge) return decoy;
     return this.nearestPlayer(e.x, e.y);
   }
 
@@ -321,6 +324,7 @@ export class World {
     // Clearing the level ends the tick, so nothing can overturn the win.
     if (this.status !== 'playing') return;
     this.stepEnemyBullets();
+    this.stepLobs();
     this.touchPlayers();
     this.challenges.step(this);
     this.stepPickups();
@@ -333,7 +337,7 @@ export class World {
       m.prevY = m.y;
     };
     this.players.forEach(still);
-    for (const pool of [this.bullets, this.enemyBullets, this.enemies, this.charges]) {
+    for (const pool of [this.bullets, this.enemyBullets, this.enemies, this.charges, this.lobs]) {
       for (let i = 0; i < pool.count; i++) still(pool.items[i]!);
     }
     if (this.boss) still(this.boss);
@@ -468,11 +472,18 @@ export class World {
     const r = playerData.radius;
     p.x += p.vx * TICK_SECONDS;
     p.y += p.vy * TICK_SECONDS;
+    const push = this.level.ruleAtPoint(p.x, p.y + 6).push;
+    if (push) {
+      p.x += push[0] * playerData.beltSpeed * TICK_SECONDS;
+      p.y += push[1] * playerData.beltSpeed * TICK_SECONDS;
+    }
     this.pushFromCarts(p);
     this.level.resolveCircle(p, r);
     this.boss?.fighting && this.pushFromBoss(p);
     p.x = Math.min(VIEW_W - r, Math.max(r, p.x));
     p.y = Math.min(this.camY + VIEW_H - r, Math.max(this.camY + r, p.y));
+
+    if (this.level.ruleAtPoint(p.x, p.y + 6).burns) this.hurtPlayer(p);
 
     if (wet && Math.hypot(p.vx, p.vy) > 30 && (this.tick + p.id * 7) % 14 === 0) {
       this.events.push({ type: 'splash', x: p.x, y: p.y + 10, big: false });
@@ -589,8 +600,9 @@ export class World {
     }
     const boss = this.boss;
     if (boss?.fighting && !b.hitIds.includes(0) && boss.overlaps(b.x, b.y, b.radius)) {
+      const glanced = b.kind !== 'heavyBreaker' && boss.armored;
       boss.hit(b.damage, b.kind === 'heavyBreaker' ? 'breaker' : 'shot', this);
-      this.events.push({ type: 'enemyHit', x: b.x, y: b.y });
+      this.events.push(glanced ? { type: 'shotBlocked', x: b.x, y: b.y, dir: b.dir } : { type: 'enemyHit', x: b.x, y: b.y });
       if (!b.pierce) return true;
       b.hitIds.push(0);
     }
@@ -619,15 +631,17 @@ export class World {
   }
 
   /** A machine blows itself up, hurting everyone near it. */
-  detonate(e: Enemy, radius: number, damage: number): void {
+  detonate(e: Enemy, radius: number, damage: number, source: DamageSource): void {
     const { x, y } = e;
-    this.removeEnemy(e, this.score.kill(enemyData[e.kind].points));
-    this.explode(x, y, radius, damage, 'cart');
+    // A mite that got this far beat the player, so it scores nothing.
+    this.removeEnemy(e, source === 'mite' ? 0 : this.score.kill(enemyData[e.kind].points));
+    this.explode(x, y, radius, damage, source);
     this.burnPlayers(x, y, radius);
   }
 
-  /** Hurts every player within a radius. */
+  /** Hurts every player within a radius, and the lift if it is being held. */
   burnPlayers(x: number, y: number, radius: number): void {
+    this.challenges.hurtDecoy(x, y, radius, this);
     for (const p of this.players) {
       if (p.state === 'active' && Math.hypot(p.x - x, p.y - y) < radius + playerData.hurtRadius) this.hurtPlayer(p);
     }
@@ -702,6 +716,31 @@ export class World {
     b.age = 0;
   }
 
+  /** Throws a molten shell at a spot. Harmless until it lands. */
+  lob(x: number, y: number, toX: number, toY: number, ticks: number, radius: number): void {
+    const l = this.lobs.spawn();
+    if (!l) return;
+    const tx = Math.max(24, Math.min(VIEW_W - 24, toX));
+    const ty = Math.max(this.camY + 16, Math.min(this.camY + VIEW_H - 16, toY));
+    Object.assign(l, { x, y, prevX: x, prevY: y, fromX: x, fromY: y, toX: tx, toY: ty, age: 0, ticks, radius } satisfies Lob);
+    this.events.push({ type: 'lobLaunched', x, y });
+  }
+
+  private stepLobs(): void {
+    for (let i = this.lobs.count - 1; i >= 0; i--) {
+      const l = this.lobs.items[i]!;
+      const k = ++l.age / l.ticks;
+      l.prevX = l.x;
+      l.prevY = l.y;
+      l.x = l.fromX + (l.toX - l.fromX) * k;
+      l.y = l.fromY + (l.toY - l.fromY) * k;
+      if (k < 1) continue;
+      this.lobs.release(i);
+      this.events.push({ type: 'lobLanded', x: l.x, y: l.y, radius: l.radius });
+      this.burnPlayers(l.x, l.y, l.radius);
+    }
+  }
+
   ring(x: number, y: number, count: number, speed: number, offset: number, distance: number): void {
     for (let i = 0; i < count; i++) {
       const a = offset + (i / count) * Math.PI * 2;
@@ -720,6 +759,7 @@ export class World {
   }
 
   clearEnemyBullets(effects: boolean): void {
+    this.lobs.count = 0;
     for (let i = this.enemyBullets.count - 1; i >= 0; i--) {
       const b = this.enemyBullets.items[i]!;
       if (effects) this.events.push({ type: 'bulletCancelled', x: b.x, y: b.y });
@@ -745,7 +785,7 @@ export class World {
       b.x += b.vx * TICK_SECONDS;
       b.y += b.vy * TICK_SECONDS;
       b.age++;
-      if (this.level.solidAtPoint(b.x, b.y) || !this.inView(b.x, b.y, 12)) {
+      if (this.level.solidAtPoint(b.x, b.y) || !this.inView(b.x, b.y, 12) || this.challenges.hurtDecoy(b.x, b.y, b.radius, this)) {
         this.enemyBullets.release(i);
         continue;
       }
@@ -784,7 +824,8 @@ export class World {
     }
   }
 
-  private hurtPlayer(p: Player): boolean {
+  hurtPlayer(p: Player): boolean {
+    if (p.state !== 'active') return false;
     const result = hitPlayer(p, this.isShielded(p), playerData.hurtInvulnerableTicks);
     if (result === 'ignored') return false;
     p.hits++;
@@ -796,8 +837,10 @@ export class World {
     this.events.push({ type: 'playerDied', x: p.x, y: p.y, player: p.id });
     const lost = this.modules.dropOne(this.rng());
     if (lost) {
-      this.dropPickup(lost, p.x, p.y, modulesData.dropTicks);
-      this.events.push({ type: 'moduleDropped', x: p.x, y: p.y, module: lost });
+      // Never leave it lying in slag.
+      const at = this.level.ruleAtPoint(p.x, p.y).burns ? this.freeSpotNear(p.x, p.y) : { x: p.x, y: p.y };
+      this.dropPickup(lost, at.x, at.y, modulesData.dropTicks);
+      this.events.push({ type: 'moduleDropped', ...at, module: lost });
     }
     p.state = p.lives > 0 ? 'dead' : 'out';
     p.respawnTimer = playerData.respawnTicks;
@@ -857,7 +900,7 @@ export class World {
 
   /** Whether the boss is holding modules this team can still win. */
   get bossHasModules(): boolean {
-    return !this.metal && !this.breaker && !this.modules.complete && this.modules.count >= modulesData.bossDrops.minHeld;
+    return !this.metal && !this.breaker && !this.sequence && !this.modules.complete && this.modules.count >= modulesData.bossDrops.minHeld;
   }
 
   /** The pads are behind the team by now, so a part-built set can still be finished here. */
@@ -885,7 +928,7 @@ export class World {
       // Modules stay reachable: the view carries them along instead of leaving them behind.
       if (isModule(item.kind) && !item.homing && item.y > this.camY + VIEW_H - 24) {
         item.y = this.camY + VIEW_H - 24;
-        if (this.level.solidAtPoint(item.x, item.y)) Object.assign(item, this.freeSpotNear(item.x, this.camY + VIEW_H - 40));
+        if (!this.level.safeAt(Math.floor(item.x / TILE), Math.floor(item.y / TILE))) Object.assign(item, this.freeSpotNear(item.x, this.camY + VIEW_H - 40));
       }
       const player = this.nearestPlayer(item.x, item.y);
       if (item.homing && player && item.age > 30) {

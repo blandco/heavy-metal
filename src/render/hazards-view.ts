@@ -1,0 +1,129 @@
+import type Phaser from 'phaser';
+import enemyData from '../data/enemies.json';
+import sprites from '../data/sprites.json';
+import { FoundryHeart } from '../sim/bosses/foundry-heart';
+import { VIEW_H, type World } from '../sim/world';
+import { settings } from '../settings';
+import { ActorSprite, flicker, lerp, type Frame } from './actor-sprite';
+import { DEPTH, actorDepth } from './depth';
+
+/** Radius of the ring drawn in the "blast" frame. */
+const BLAST_FRAME_RADIUS = 90;
+const LANE_SEGMENTS = 5;
+
+/** Floor markings, molten shells, pour lanes, switches and the lift motor. */
+export class HazardsView {
+  private readonly marks: Phaser.GameObjects.Image[];
+  private readonly ring: Phaser.GameObjects.Image;
+  private readonly shells: Phaser.GameObjects.Image[];
+  private readonly lanes: Phaser.GameObjects.Rectangle[];
+  private readonly pours: Phaser.GameObjects.Image[];
+  private readonly switches: ActorSprite[];
+  private readonly generator: ActorSprite;
+  private used = 0;
+
+  constructor(scene: Phaser.Scene, private readonly world: World) {
+    this.marks = Array.from({ length: 28 }, () =>
+      scene.add.image(0, 0, 'fx', 'warn').setDepth(DEPTH.groundFx).setTint(0xff8f33).setVisible(false));
+    this.ring = scene.add.image(0, 0, 'fx', 'ring').setDepth(DEPTH.groundFx).setTint(0xffd873).setVisible(false);
+    this.shells = world.lobs.items.map(() => scene.add.image(0, 0, 'foundry', 'shell_0').setOrigin(0.5, sprites.shell.origin[1]).setVisible(false));
+    this.lanes = Array.from({ length: 5 }, () => scene.add.rectangle(0, 0, 10, 10, 0xff8f33).setOrigin(0.5, 0).setDepth(DEPTH.groundFx - 0.2).setVisible(false));
+    this.pours = Array.from({ length: 5 * LANE_SEGMENTS }, () => scene.add.image(0, 0, 'fx', 'pour_0').setOrigin(0.5, 0).setDepth(DEPTH.groundFx + 0.2).setVisible(false));
+    this.switches = Array.from({ length: 4 }, () => new ActorSprite(scene, 'foundry', sprites.switch.origin, false));
+    this.generator = new ActorSprite(scene, 'foundry', sprites.generator.origin);
+  }
+
+  update(f: Frame): void {
+    this.used = 0;
+    const { challenges, enemies, lobs, boss } = this.world;
+    for (const g of challenges.geysers) this.mark(f, g.x, g.y, 0.6 + g.timer / 70, g.timer);
+    for (let i = 0; i < enemies.count; i++) {
+      const e = enemies.items[i]!;
+      if (e.state !== 'fuse' || (e.kind !== 'powder' && e.kind !== 'mite')) continue;
+      this.mark(f, e.x, e.y, enemyData[e.kind].blastRadius / BLAST_FRAME_RADIUS, e.timer, 'blast');
+    }
+    this.drawShells(f);
+    for (let i = 0; i < lobs.count; i++) {
+      const l = lobs.items[i]!;
+      this.mark(f, l.toX, l.toY, l.radius / BLAST_FRAME_RADIUS, l.ticks - l.age, 'blast');
+    }
+    this.drawHeart(f, boss instanceof FoundryHeart ? boss : null);
+    for (; this.used < this.marks.length; this.used++) this.marks[this.used]!.setVisible(false);
+    this.drawChallenge(f);
+  }
+
+  /** Marks a spot that is about to be dangerous. */
+  private mark(f: Frame, x: number, y: number, scale: number, timer: number, frame = 'warn'): void {
+    const image = this.marks[this.used];
+    if (!image) return;
+    this.used++;
+    image.setFrame(frame).setVisible(true).setPosition(Math.round(x), Math.round(y)).setScale(scale)
+      .setAlpha(settings.reducedEffects || Math.floor(timer / 5) % 2 ? 1 : 0.55);
+    f.rig.add(x, y, 70, 0xff8f33, 0.8, 2);
+  }
+
+  private drawShells(f: Frame): void {
+    const { lobs } = this.world;
+    this.shells.forEach((image, i) => {
+      image.setVisible(i < lobs.count);
+      if (i >= lobs.count) return;
+      const l = lobs.items[i]!;
+      const { x, y } = lerp(l, f.alpha);
+      const rise = Math.sin((l.age / l.ticks) * Math.PI) * 76;
+      image.setPosition(x, Math.round(y - rise)).setDepth(DEPTH.projectiles + 1).setScale(1 + rise / 170);
+      f.rig.add(x, y - rise * 0.4, 74, 0xff8a2a, 0.9, 1.5);
+    });
+  }
+
+  private drawHeart(f: Frame, heart: FoundryHeart | null): void {
+    const lanes = heart?.lanes ?? [];
+    this.lanes.forEach((strip, i) => {
+      const lane = lanes[i];
+      strip.setVisible(Boolean(lane && !lane.pouring));
+      const flowing = Boolean(lane?.pouring);
+      for (let k = 0; k < LANE_SEGMENTS; k++) {
+        const image = this.pours[i * LANE_SEGMENTS + k]!;
+        image.setVisible(flowing);
+        if (flowing) image.setFrame(`pour_${Math.floor(f.time * 14) % 4}`).setPosition(lane!.x, Math.round(f.camY) + 100 + k * 64);
+      }
+      if (!lane) return;
+      if (flowing) {
+        for (const y of [150, 290]) f.rig.add(lane.x, f.camY + y, 150, 0xff8a2a, 1.1, 5);
+        return;
+      }
+      strip.setPosition(lane.x, f.camY + 100).setSize(lane.width, VIEW_H - 100).setAlpha(0.3 + flicker(f.time * 24) * 0.12);
+    });
+    if (heart?.landing) this.mark(f, heart.landing.x, heart.landing.y, 46 / BLAST_FRAME_RADIUS, heart.timer, 'blast');
+  }
+
+  private drawChallenge(f: Frame): void {
+    const { ring, active, switches, decoy } = this.world.challenges;
+    // The slag's own edge marks the island, so only the flood room needs a drawn ring.
+    const drawn = active?.kind === 'flood' ? ring : null;
+    this.ring.setVisible(Boolean(drawn));
+    if (drawn) this.ring.setPosition(Math.round(drawn.x), Math.round(drawn.y)).setScale(drawn.radius / 60);
+    if (ring) f.rig.add(ring.x, ring.y, ring.radius * 2.4, 0xffd873, 1, 6);
+
+    const next = switches.findIndex((s) => !s.hit);
+    this.switches.forEach((sprite, i) => {
+      const s = switches[i];
+      if (!s) return sprite.hide();
+      const lit = i === next;
+      sprite.show(s.hit ? 'switch_done_0' : lit ? 'switch_next_0' : 'switch_off_0', s.x, s.y, DEPTH.pad, { glow: 1 });
+      if (!lit) return;
+      this.pulse(f, s.x, s.y);
+      f.rig.add(s.x, s.y, 150, 0xff9a3d, 1.1, 6);
+    });
+
+    if (!decoy) return this.generator.hide();
+    const frame = Math.floor((f.time * 60) / sprites.generator.frameTicks) % sprites.generator.frames;
+    this.generator.show(`generator_${frame}`, decoy.x, decoy.y, actorDepth(decoy.y, f.camY), { glow: 0.9, flash: decoy.flash > 0, shadow: 1.5 });
+    f.rig.add(decoy.x, decoy.y - 10, 150, 0x86eadb, 0.9, 6);
+  }
+
+  /** A ring that keeps closing on the thing to go for. */
+  private pulse(f: Frame, x: number, y: number): void {
+    const k = 1 - ((f.time * 1.1) % 1);
+    this.ring.setVisible(true).setPosition(x, y).setScale(0.25 + k * 0.5);
+  }
+}

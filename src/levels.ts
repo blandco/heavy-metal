@@ -1,9 +1,10 @@
+import foundry from './data/levels/foundry.json';
 import saltMine from './data/levels/salt-mine.json';
 import { readStorage, writeStorage } from './settings';
 import type { LevelData } from './sim/level';
 
 /** The shafts, in the order they are played. See LEVELS.md for how to add one. */
-export const LEVELS: readonly LevelData[] = [saltMine];
+export const LEVELS: readonly LevelData[] = [saltMine, foundry];
 
 const KEY = 'hb.deepest';
 

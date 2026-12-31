@@ -12,5 +12,14 @@
   "terrain": { "floorSheet": 8, "wallSheet": 4, "variants": 4 },
   "crystal": { "variants": 3 },
   "enemyBullet": { "frames": 2, "frameTicks": 5 },
-  "fx": { "muzzle": 3, "explosion": 8, "smoke": 5, "splash": 5, "shard": 4, "casing": 4 }
+  "fx": { "muzzle": 3, "explosion": 8, "smoke": 5, "splash": 5, "shard": 4, "casing": 4 },
+  "machine": { "origin": [0.5, 0.65625] },
+  "bearer": { "walkFrames": 6, "pixelsPerFrame": 4 },
+  "mite": { "origin": [0.5, 0.65625], "frames": 4, "pixelsPerFrame": 4 },
+  "shell": { "origin": [0.5, 0.625] },
+  "generator": { "origin": [0.5, 0.625], "frames": 4, "frameTicks": 5 },
+  "switch": { "origin": [0.5, 0.55] },
+  "belt": { "frames": 4, "framesPerSecond": 13 },
+  "crucible": { "origin": [0.5, 0.625], "frames": 4, "frameTicks": 6 },
+  "core": { "origin": [0.5, 0.645833], "frames": 6, "frameTicks": 5, "fastFrameTicks": 3, "leapHeight": 74 }
 }

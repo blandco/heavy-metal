@@ -2,6 +2,7 @@ import modules from '../data/modules.json';
 import type { SimEvent } from '../sim/types';
 import { VIEW_W, type World } from '../sim/world';
 import type { AudioEngine } from './engine';
+import type { SongName } from './music';
 
 const SLAMS = ['slam1', 'slam2', 'slam3', 'slam4'] as const;
 const WARN_SECONDS = 5;
@@ -17,7 +18,10 @@ export class GameAudio {
     if (world.boss?.beaten) return;
     if (world.metal) this.audio.playMusic('metal');
     else if (world.breaker) this.audio.playMusic('breaker');
-    else this.audio.playMusic(world.boss ? 'boss' : 'level');
+    else {
+      const { level, boss } = world.level.data.music ?? { level: 'level', boss: 'boss' };
+      this.audio.playMusic((world.boss ? boss : level) as SongName);
+    }
   }
 
   /** Countdown beeps, once per second. */
@@ -74,6 +78,15 @@ export class GameAudio {
       case 'bossArrived': a.play('bossRoar'); this.music(world); break;
       case 'bossCharge': a.play('bossRoar', { volume: 0.8, rate: 1.2 }); break;
       case 'bossDroppedModule': a.play('slam2', { pan }); break;
+      case 'lobLaunched': a.play('lob', { pan, volume: 0.6, rate: vary }); break;
+      case 'lobLanded': a.play('erupt', { pan, volume: 0.7, rate: vary * 0.85 }); break;
+      case 'miteLit': a.play('skitter', { pan, volume: 0.5, rate: vary }); break;
+      case 'switchHit': a.play('switchOn', { pan, rate: 1 + (3 - e.left) * 0.12 }); break;
+      case 'liftHit': a.play('clank', { pan, volume: 0.8, rate: 0.6 }); break;
+      case 'bossCracked': a.play('slam3', { pan }); a.play('crumble', { pan }); break;
+      case 'bossPour': a.play('erupt', { rate: 0.6 }); a.play('rumble'); break;
+      case 'bossStage': a.stopMusic(0.4); a.play('bigExplosion'); break;
+      case 'bossReady': a.play('bossRoar', { rate: 1.35 }); this.music(world); break;
       case 'bossSlam': a.play('bigExplosion', { pan, volume: 0.8 }); break;
       case 'bossDefeated': a.stopMusic(0.5); a.play('bigExplosion'); break;
       case 'levelCleared': a.play('challengeWin'); a.playMusic(world.metal ? 'metal' : 'title'); break;

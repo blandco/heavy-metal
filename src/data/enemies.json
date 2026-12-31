@@ -17,5 +17,19 @@
   "powder": {
     "hp": 25, "radius": 17, "speed": 58, "points": 50, "contactDamage": false,
     "fuseTicks": 34, "chainFuseTicks": 11, "blastRadius": 88, "blastDamage": 170
-  }
+  },
+  "bearer": {
+    "hp": 60, "radius": 16, "speed": 38, "points": 200, "contactDamage": true,
+    "spacing": 44, "turnTicks": 24, "walkTicks": [90, 150], "aimTicks": 32, "bulletSpeed": 118,
+    "spread": [-0.28, 0, 0.28], "shieldHalfAngle": 1.15
+  },
+  "lobber": {
+    "hp": 50, "radius": 16, "speed": 34, "points": 200, "contactDamage": false,
+    "idleTicks": 105, "aimTicks": 34, "minRange": 100, "flightTicks": 64, "blastRadius": 30, "leadSeconds": 0.45, "scatter": 58
+  },
+  "mite": {
+    "hp": 8, "radius": 9, "speed": 104, "points": 50, "contactDamage": false,
+    "spacing": 20, "weave": 0.8, "triggerRange": 30, "fuseTicks": 22, "blastRadius": 32, "blastDamage": 30
+  },
+  "husk": { "hp": 10, "radius": 15, "speed": 0, "points": 150, "contactDamage": false }
 }

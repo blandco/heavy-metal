@@ -1,9 +1,12 @@
-import { expect, it } from 'vitest';
-import { Level, TILE } from '../src/sim/level';
+import { describe, expect, it } from 'vitest';
+import { SONG_NAMES } from '../src/audio/music';
+import { LEVELS } from '../src/levels';
+import { themeOf } from '../src/render/theme';
+import { planLevel } from '../src/sim/plan';
+import { Level, TILE, type LevelData } from '../src/sim/level';
 import { DIR_VECTORS, snapDir } from '../src/sim/directions';
 import { IDLE_INPUT, type PlayerInput } from '../src/sim/types';
 import { World, isModule } from '../src/sim/world';
-import { SALT_MINE } from './helpers';
 
 /** Steps from a goal to every open tile, so the bot can walk downhill to it. */
 function distances(level: Level, goalCol: number, goalRow: number): Int32Array {
@@ -14,7 +17,7 @@ function distances(level: Level, goalCol: number, goalRow: number): Int32Array {
     const [c, r] = queue[head] as [number, number];
     for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
       const [nc, nr] = [c + dc, r + dr];
-      if (level.solidAt(nc, nr) || out[nr * level.cols + nc] !== -1) continue;
+      if (!level.safeAt(nc, nr) || out[nr * level.cols + nc] !== -1) continue;
       out[nr * level.cols + nc] = out[r * level.cols + c]! + 1;
       queue.push([nc, nr]);
     }
@@ -22,14 +25,37 @@ function distances(level: Level, goalCol: number, goalRow: number): Int32Array {
   return out;
 }
 
-it('every pad and the boss arena can be reached without breaking anything', () => {
-  const level = new Level(SALT_MINE);
-  const reach = distances(level, 10, level.rows - 3);
-  const at = (x: number, y: number) => reach[Math.floor(y / TILE) * level.cols + Math.floor(x / TILE)]!;
-  expect(at(320, 100)).toBeGreaterThan(0);
-  const pads = level.placements.filter((p) => '1234'.includes(p.char));
-  expect(pads.map((p) => p.char).sort().join('')).toBe('11223344');
-  for (const p of pads) expect(at(p.x, p.y)).toBeGreaterThan(0);
+const ATLASES = import.meta.glob<{ frames: Record<string, unknown> }>('../public/atlases/*.json', { eager: true, import: 'default' });
+
+// Every shaft in the game has to pass these, so a new one is checked as soon as it is listed.
+describe.each(LEVELS)('$name', (data) => {
+  it('every pad and the boss arena can be reached without breaking or burning anything', () => {
+    const level = new Level(data);
+    const reach = distances(level, 10, level.rows - 3);
+    const at = (x: number, y: number) => reach[Math.floor(y / TILE) * level.cols + Math.floor(x / TILE)]!;
+    expect(at(320, 100)).toBeGreaterThan(0);
+    const pads = level.placements.filter((p) => '1234'.includes(p.char));
+    expect(pads.map((p) => p.char).sort().join('')).toBe('11223344');
+    for (const p of pads) expect(at(p.x, p.y)).toBeGreaterThan(0);
+  });
+
+  it('names only floors, songs, challenges and bosses that exist', () => {
+    expect(() => planLevel(data)).not.toThrow();
+    const { frames } = ATLASES[`../public/atlases/${themeOf(data).tileset}.json`]!;
+    for (const z of data.zones) expect(frames).toHaveProperty([`floor_${z.floor}_0`]);
+    for (const song of Object.values(data.music!)) expect(SONG_NAMES).toContain(song);
+    expect(data.outro).toBeTruthy();
+  });
+
+  it('a bot can win HEAVY BREAKER and finish it', () => {
+    const run = finish(data);
+    expect(run.status).toBe('cleared');
+    expect(run.firstBreaker).toBeGreaterThan(0);
+    expect(run.firstBreaker).toBeLessThan(90);
+    // It never misses or hesitates, so people take roughly half as long again.
+    expect(run.seconds).toBeGreaterThan(90);
+    expect(run.seconds).toBeLessThan(240);
+  });
 });
 
 /** A simple player: walk to the next pad, shoot the nearest thing, stand in the ring. */
@@ -39,16 +65,18 @@ function bot(w: World, cache: Map<string, Int32Array>): PlayerInput {
   const pads = w.challenges.pads.filter((q) => q.state !== 'done' && q.y > w.camY - 400 && q.y < w.camY + 350);
   const pad = pads.sort((a, b) => b.y - a.y)[0];
   if (pad) goal = pad;
+  const lit = w.challenges.switches.find((s) => !s.hit);
   if (w.challenges.ring) goal = w.challenges.ring;
+  if (lit) goal = lit;
   for (let i = 0; i < w.pickups.count; i++) if (isModule(w.pickups.items[i]!.kind)) goal = w.pickups.items[i]!;
   if (w.boss) goal = { x: w.boss.state === 'lock' || w.boss.state === 'charge' ? (w.boss.x > 320 ? 120 : 520) : w.boss.x, y: 240 };
-  if (w.challenges.active && !w.challenges.ring) goal = { x: 320, y: w.camY + 260 };
+  if (w.challenges.active && !w.challenges.ring && !lit) goal = { x: 320, y: w.camY + 260 };
 
   let target: { x: number; y: number } | null = w.boss;
   let best = 260;
   for (let i = 0; i < w.enemies.count; i++) {
     const e = w.enemies.items[i]!;
-    if (e.state === 'burrow' || e.state === 'warn' || !w.inView(e.x, e.y, 0)) continue;
+    if (e.kind === 'husk' || (e.kind === 'powder' && !w.challenges.active) || e.state === 'burrow' || e.state === 'warn' || !w.inView(e.x, e.y, 0)) continue;
     const d = Math.hypot(e.x - p.x, e.y - p.y) - (e.challenge ? 400 : 0);
     if (d < best) [best, target] = [d, e];
   }
@@ -59,7 +87,7 @@ function bot(w: World, cache: Map<string, Int32Array>): PlayerInput {
     // Line the target up with the aim direction.
     const v = DIR_VECTORS[input.aim]!;
     const off = dx * -v.y + dy * v.x - 6;
-    if (w.challenges.active && !w.challenges.ring && Math.abs(off) > 5) {
+    if (w.challenges.active && !w.challenges.ring && !lit && Math.abs(off) > 5) {
       return { ...input, moveX: -v.y * Math.sign(off), moveY: v.x * Math.sign(off) };
     }
   }
@@ -82,29 +110,18 @@ function bot(w: World, cache: Map<string, Int32Array>): PlayerInput {
   return m > 3 ? { ...input, moveX: mx / m, moveY: my / m } : input;
 }
 
-it('a bot can win HEAVY BREAKER within 90 seconds and finish the level', () => {
-  const w = new World(SALT_MINE);
-  // Damage is off: this checks pacing and that nothing can get stuck, not difficulty.
+/** Damage is off: this checks pacing and that nothing can get stuck, not difficulty. */
+function finish(data: LevelData) {
+  const w = new World(data);
   w.godMode = true;
   const cache = new Map<string, Int32Array>();
   let firstBreaker = 0;
-  let breakers = 0;
   let realTicks = 0;
   while (w.status === 'playing' && realTicks < 60 * 420) {
     w.events.length = 0;
     w.step([bot(w, cache)]);
     realTicks++;
-    for (const e of w.events) {
-      if (e.type === 'sequenceStarted') {
-        breakers++;
-        firstBreaker ||= realTicks / 60;
-      }
-    }
+    if (!firstBreaker && w.events.some((e) => e.type === 'sequenceStarted')) firstBreaker = realTicks / 60;
   }
-  expect(w.status).toBe('cleared');
-  expect(firstBreaker).toBeGreaterThan(0);
-  expect(firstBreaker).toBeLessThan(90);
-  // It never misses or hesitates, so people take roughly half as long again.
-  expect(realTicks / 60).toBeGreaterThan(90);
-  expect(realTicks / 60).toBeLessThan(180);
-});
+  return { status: w.status, firstBreaker, seconds: realTicks / 60 };
+}

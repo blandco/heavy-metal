@@ -2,10 +2,11 @@ import data from '../../data/challenges.json';
 import type { ModuleId } from '../modules';
 import type { Player } from '../types';
 import type { World } from '../world';
+import { chain, lift, overheat, switches } from './foundry';
 import { cart, flood, nest, shatter } from './mine';
 import type { ChallengeRules } from './rules';
 
-const RULES = { shatter, nest, flood, cart } satisfies Record<string, ChallengeRules>;
+const RULES = { shatter, nest, flood, cart, chain, lift, switches, overheat } satisfies Record<string, ChallengeRules>;
 export type ChallengeKind = keyof typeof RULES;
 export const isChallenge = (kind: string): kind is ChallengeKind => kind in RULES;
 
@@ -39,6 +40,12 @@ export class Challenges {
   /** Ticks left outside the ring before failing. */
   grace = 0;
   readonly geysers: Geyser[] = [];
+  /** How far the slag has closed in around the ring, 0..1. */
+  heat = 0;
+  /** Something to defend. Challenge machines go for it instead of the players. */
+  decoy: { x: number; y: number; radius: number; hp: number; maxHp: number; flash: number } | null = null;
+  /** Floor switches, in the order they must be hit. */
+  readonly switches: { x: number; y: number; hit: boolean }[] = [];
   // Scratch space for the rules of the running challenge.
   toSpawn = 0;
   trackedId = 0;
@@ -66,6 +73,16 @@ export class Challenges {
     return this.active ? this.ticksLeft / data[this.active.kind].ticks : 0;
   }
 
+  /** Harms the decoy if it is within reach. Returns true if it was hit. */
+  hurtDecoy(x: number, y: number, radius: number, world: World): boolean {
+    const d = this.decoy;
+    if (!d || Math.hypot(d.x - x, d.y - y) > d.radius + radius) return false;
+    d.hp--;
+    d.flash = 5;
+    world.events.push({ type: 'liftHit', x: d.x, y: d.y });
+    return true;
+  }
+
   hitsTaken(world: World): number {
     return totalHits(world.players) - this.hitsAtStart;
   }
@@ -82,6 +99,8 @@ export class Challenges {
         if (starter) this.start(pad, world);
       }
     }
+    if (this.active?.kind !== 'overheat') this.heat = Math.max(0, this.heat - 0.03);
+    if (this.decoy && this.decoy.flash > 0) this.decoy.flash--;
     if (!this.active) return;
     this.elapsed++;
     this.ticksLeft--;
@@ -102,7 +121,8 @@ export class Challenges {
   private finish(pad: Pad, won: boolean, world: World): void {
     this.active = null;
     this.ring = null;
-    this.geysers.length = 0;
+    this.geysers.length = this.switches.length = 0;
+    this.decoy = null;
     pad.state = won ? 'done' : 'cooldown';
     pad.timer = data.retryTicks;
     world.removeChallengeEnemies();

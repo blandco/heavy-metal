@@ -97,6 +97,17 @@ export interface Enemy extends Moving {
   challenge: boolean;
 }
 
+/** A molten shell in the air, falling on a marked spot. */
+export interface Lob extends Moving {
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  age: number;
+  ticks: number;
+  radius: number;
+}
+
 export type PickupKind = ModuleId | 'rivetGun' | 'brineCutter' | 'charges' | 'armor';
 
 export interface Pickup {
@@ -119,6 +130,11 @@ export type SimEvent =
   | { type: 'enemyCharge'; x: number; y: number }
   /** A powder cart is about to blow. */
   | { type: 'fuseLit'; x: number; y: number }
+  | { type: 'miteLit'; x: number; y: number }
+  | { type: 'lobLaunched'; x: number; y: number }
+  | { type: 'lobLanded'; x: number; y: number; radius: number }
+  | { type: 'switchHit'; x: number; y: number; left: number }
+  | { type: 'liftHit'; x: number; y: number }
   | { type: 'drillWarn'; x: number; y: number }
   | { type: 'drillErupt'; x: number; y: number }
   /** A shield or armor stopped a player's shot. */
@@ -148,6 +164,12 @@ export type SimEvent =
   | { type: 'breakerEnded' }
   | { type: 'bossArrived' }
   | { type: 'bossCharge'; x: number; y: number }
+  /** A boss's armor broke open for a while. */
+  | { type: 'bossCracked'; x: number; y: number }
+  | { type: 'bossPour' }
+  /** One stage is over and the next is breaking out. */
+  | { type: 'bossStage'; x: number; y: number }
+  | { type: 'bossReady'; x: number; y: number }
   | { type: 'bossSlam'; x: number; y: number }
   /** The boss carries what the team still needs, and this is one shaken loose. */
   | { type: 'bossDroppedModule'; x: number; y: number; module: ModuleId }

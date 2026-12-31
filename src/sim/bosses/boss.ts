@@ -8,6 +8,8 @@ export interface BossStats {
   name: string;
   /** Used in hints: "Hit <short> to ..." */
   short: string;
+  /** Shown as the fight opens. */
+  hint?: string;
   hp: number;
   halfWidth: number;
   halfHeight: number;
@@ -51,6 +53,11 @@ export abstract class Boss implements Moving {
     return amount;
   }
 
+  /** Ordinary shots are glancing off right now. */
+  get armored(): boolean {
+    return false;
+  }
+
   get enraged(): boolean {
     return this.hp < this.maxHp * this.stats.enrageFraction;
   }
@@ -82,7 +89,7 @@ export abstract class Boss implements Moving {
     }
     const before = this.hp;
     const { dealt, killed } = applyDamage(this, landed);
-    if (dealt > 0) this.flash = 3;
+    if (dealt > 0 && (source !== 'shot' || !this.armored)) this.flash = 3;
     if (killed) {
       if (this.nextStage(world)) return dealt;
       this.setState('defeated', this.stats.defeatTicks);

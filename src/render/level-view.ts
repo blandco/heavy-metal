@@ -5,9 +5,11 @@ import { VIEW_H } from '../sim/world';
 import { QUALITY, settings } from '../settings';
 import { DEPTH, actorDepth } from './depth';
 import type { LightRig } from './lights';
+import { themeOf } from './theme';
 
 const ROWS = Math.ceil(VIEW_H / TILE) + 3;
-const CRYSTAL_LIGHT = 0x4fd0c6;
+const SLAG_LIGHT = 0xff7a1a;
+const BELTS: Record<string, string> = { '^': 'n', v: 's', '<': 'w', '>': 'e' };
 const PROPS: Record<string, string> = { c: 'crystal', k: 'crate', p: 'pillar' };
 
 interface Cell {
@@ -28,15 +30,22 @@ export class LevelView {
   private readonly shownRow: number[] = new Array<number>(ROWS).fill(-1);
   private version = -1;
   private quality = settings.quality;
+  private readonly theme;
+  /** Props the tileset draws its own way; the rest come from the props atlas. */
+  private readonly ownProps: Set<string>;
 
   constructor(scene: Phaser.Scene, private readonly level: Level) {
+    this.theme = themeOf(level.data);
+    const { tileset } = this.theme;
+    this.ownProps = new Set(Object.values(PROPS).filter((name) => scene.textures.get(tileset).has(`${name}_0`)));
+    const firstFloor = `floor_${level.data.zones[0]!.floor}_0`;
     const image = (atlas: string, frame: string, depth: number) =>
       scene.add.image(0, 0, atlas, frame).setDepth(depth).setVisible(false);
     this.cells = Array.from({ length: ROWS }, () =>
       Array.from({ length: level.cols }, () => ({
-        floor: image('terrain', 'floor_salt_0', DEPTH.floor).setPipeline('Light2D'),
-        over: image('terrain', 'wall_top_0', DEPTH.wall).setPipeline('Light2D'),
-        edge: image('terrain', 'wall_edge_1', DEPTH.wall + 0.1).setPipeline('Light2D'),
+        floor: image(tileset, firstFloor, DEPTH.floor).setPipeline('Light2D'),
+        over: image(tileset, 'wall_top_0', DEPTH.wall).setPipeline('Light2D'),
+        edge: image(tileset, 'wall_edge_1', DEPTH.wall + 0.1).setPipeline('Light2D'),
         prop: image('props', 'crate_0', DEPTH.actors).setPipeline('Light2D').setOrigin(...pair(sprites.tileProp.origin)),
         glow: image('props', 'crystal_0_glow', DEPTH.actors).setOrigin(...pair(sprites.tileProp.origin)).setAlpha(0.55),
         mirror: image('props', 'crystal_0', DEPTH.reflection).setFlipY(true).setAlpha(0.22)
@@ -74,6 +83,11 @@ export class LevelView {
       }
       for (let c = 0; c < this.level.cols; c++) {
         const cell = this.cells[slot]![c]!;
+        const tile = this.level.tileAt(c, row);
+        const belt = BELTS[tile];
+        if (belt) cell.over.setFrame(`belt_${belt}_${Math.floor(time * sprites.belt.framesPerSecond) % sprites.belt.frames}`);
+        // A few low lights are enough to make a channel of slag glow on the walls.
+        else if (tile === 's' && c % 3 === 1 && row % 2 === 0) rig.add((c + 0.5) * TILE, (row + 0.5) * TILE, 105, SLAG_LIGHT, 0.7 + Math.sin(time * 1.7 + c + row) * 0.1, 0.55);
         if (!cell.prop.visible) continue;
         const y = (row + 0.5) * TILE;
         const depth = actorDepth(y + 6, camY);
@@ -82,7 +96,7 @@ export class LevelView {
         if (!cell.glow.visible) continue;
         const pulse = 0.85 + Math.sin(time * 2 + c * 1.7 + row) * 0.15;
         cell.glow.setAlpha(0.5 * pulse);
-        rig.add((c + 0.5) * TILE, y - 6, 92, CRYSTAL_LIGHT, 0.75 * pulse, 0.6 + pick(c, row, 10) / 40);
+        rig.add((c + 0.5) * TILE, y - 6, 92, this.theme.propLight, 0.75 * pulse, 0.6 + pick(c, row, 10) / 40);
       }
     }
   }
@@ -111,10 +125,12 @@ export class LevelView {
     }
 
     const rail = tile === '=' ? 'rail_h' : tile === '|' ? 'rail_v' : null;
-    cell.over.setPosition(x, y).setVisible(wall || tile === ',' || Boolean(rail));
+    cell.over.setPosition(x, y).setVisible(wall || tile === ',' || Boolean(rail) || tile in BELTS);
     cell.edge.setPosition(x, y).setVisible(false);
     if (tile === ',') {
       cell.over.setFrame(`rubble_${pick(c, r, t.variants)}`).setDepth(DEPTH.decal);
+    } else if (tile in BELTS) {
+      cell.over.setFrame(`belt_${BELTS[tile]}_0`).setDepth(DEPTH.decal);
     } else if (rail) {
       cell.over.setFrame(rail).setDepth(DEPTH.decal);
     } else if (wall) {
@@ -135,9 +151,10 @@ export class LevelView {
     cell.mirror.setVisible(Boolean(prop) && wetBelow && QUALITY[settings.quality].reflections).setPosition(x, y + 18);
     if (prop) {
       const frame = crystal ? `crystal_${pick(c, r, sprites.crystal.variants)}` : `${prop}_0`;
-      cell.prop.setFrame(frame);
-      cell.mirror.setFrame(frame);
-      if (crystal) cell.glow.setFrame(`${frame}_glow`);
+      const atlas = this.ownProps.has(prop) ? this.theme.tileset : 'props';
+      cell.prop.setTexture(atlas, frame);
+      cell.mirror.setTexture(atlas, frame);
+      if (crystal) cell.glow.setTexture(atlas, `${frame}_glow`);
     }
   }
 

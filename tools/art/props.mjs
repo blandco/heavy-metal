@@ -37,6 +37,10 @@ const PAD_ICONS = {
   nest: [box('rust', 0, 0, 9, 7, 7, 4, 2), ball('eye', 0, 7, 10, 3.4, 2, 2), ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => rod('steel', [x * 6, y * 5, 9], [x * 11, y * 9, 3], 1.8))],
   flood: [ring('crystal', 0, 0, 5, 9, 1.8), ball('teal', 0, 0, 7, 5, 5, 6), ball('crystal', 0, 1, 12, 2.6)],
   cart: [box('rust', 0, 0, 10, 10, 6, 4, 1.4), ball('crystal', 0, 0, 14, 5, 4, 4), tube('steel', [-6, 5, 5], [-6, 8, 5], 3), tube('steel', [6, 5, 5], [6, 8, 5], 3)],
+  chain: [box('dark', 0, 0, 8, 10, 6.5, 4, 1.4), rod('orange', [-5, 0, 10], [-5, 0, 17], 3), rod('orange', [3, 0, 10], [3, 0, 17], 3), ball('hot', -1, 0, 20, 2.4)],
+  lift: [tube('teal', [-7, 0, 10], [6, 0, 10], 6), ring('brass', -3, 0, 10, 6.4, 1.4, 'x'), ring('brass', 2, 0, 10, 6.4, 1.4, 'x'), ball('crystal', 8, 0, 10, 2, 4, 4)],
+  switches: [tube('steel', [0, 0, 3], [0, 0, 6], 9), tube('hot', [0, 0, 6], [0, 0, 9], 6)],
+  overheat: [ball('hot', 0, 2, 7, 6, 6, 5), ball('hot', -1, 0, 13, 4, 4, 5), ball('lamp', 0, 3, 8, 3, 3, 4)],
 };
 
 export function buildProps() {

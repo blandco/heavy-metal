@@ -11,7 +11,7 @@ function rand(x, y, seed) {
 }
 
 /** Value noise that repeats every `size` pixels. */
-function noise(x, y, cell, size, seed) {
+export function noise(x, y, cell, size, seed) {
   const n = size / cell;
   const [gx, gy] = [x / cell, y / cell];
   const [x0, y0] = [Math.floor(gx), Math.floor(gy)];
@@ -24,7 +24,7 @@ function noise(x, y, cell, size, seed) {
 }
 
 /** Distance to the border between cells, for cracks and slabs. */
-function cracks(x, y, cell, size, seed) {
+export function cracks(x, y, cell, size, seed) {
   const n = size / cell;
   const [cx, cy] = [Math.floor(x / cell), Math.floor(y / cell)];
   let [d1, d2] = [Infinity, Infinity];
@@ -42,7 +42,7 @@ function cracks(x, y, cell, size, seed) {
 }
 
 /** Turns a height and shade function into a color and normal sprite. */
-function surface(w, h, ramp, height, shade, strength) {
+export function surface(w, h, ramp, height, shade, strength) {
   const color = new Sprite(w, h);
   const normal = new Sprite(w, h);
   const colors = RAMPS[ramp].map(hex);
@@ -66,7 +66,7 @@ function crop(s, x0, y0, w, h) {
   return out;
 }
 
-function slice(set, name, big, across) {
+export function slice(set, name, big, across) {
   for (let r = 0; r < across; r++) {
     for (let c = 0; c < across; c++) {
       set.color[`${name}_${r * across + c}`] = crop(big.color, c * 32, r * 32, 32, 32);
@@ -101,31 +101,38 @@ export function buildTerrain() {
     return 0.36 + noise(x, y, 64, S, 15) * 0.22 + noise(x, y, 4, S, 12) * 0.12 - (crack < 1.6 ? 0.24 : 0);
   }, 0.55), 8);
 
+  addWalls(set, { top: 'rock', face: 'rock', weak: 'rust', seams: 0.3, rims: ['#0b1a24', '#5b9096', '#3d6f78'] });
+  addRails(set);
+  return set;
+}
+
+/** Wall tops, faces, cracked walls, rubble and rims in a tileset's own colors. */
+export function addWalls(set, { top, face, weak, seams, rims }) {
   const topHeight = (x, y) => Math.min(1, cracks(x, y, 16, 128, 21) / 6) * 7 + noise(x, y, 8, 128, 22) * 3;
-  slice(set, 'wall_top', surface(128, 128, 'rock', topHeight, (x, y) =>
+  slice(set, 'wall_top', surface(128, 128, top, topHeight, (x, y) =>
     0.16 + noise(x, y, 32, 128, 23) * 0.16 - (cracks(x, y, 16, 128, 21) < 1.6 ? 0.16 : 0), 0.5), 4);
 
   for (let v = 0; v < 4; v++) {
     // South face of a wall: a bright lip, then strata with salt seams.
     const H = (x, y) => (y < 7 ? 6 : y < 9 ? 4 : 0) + noise(x + v * 32, y, 8, 128, 31) * 4 + noise(x + v * 32, y * 3, 4, 128, 32) * 1.4;
-    const face = surface(32, 32, 'rock', H, (x, y) => {
+    const front = surface(32, 32, face, H, (x, y) => {
       const seam = Math.sin(y * 0.55 + noise(x + v * 32, y, 16, 128, 33) * 5);
-      return (y < 7 ? 0.42 : 0.4 - y * 0.007) + noise(x + v * 32, y, 4, 128, 34) * 0.16 + (seam > 0.93 && y > 9 ? 0.3 : 0) - (y > 28 ? 0.2 : 0);
+      return (y < 7 ? 0.42 : 0.4 - y * 0.007) + noise(x + v * 32, y, 4, 128, 34) * 0.16 + (seam > 0.93 && y > 9 ? seams : 0) - (y > 28 ? 0.2 : 0);
     }, 0.4);
-    set.color[`wall_face_${v}`] = face.color;
-    set.normal[`wall_face_${v}`] = face.normal;
+    set.color[`wall_face_${v}`] = front.color;
+    set.normal[`wall_face_${v}`] = front.normal;
 
-    const weak = surface(32, 32, 'rust', H, (x, y) => {
+    const broken = surface(32, 32, weak, H, (x, y) => {
       const crack = cracks(x + v * 32, y + 40, 16, 128, 35);
       return 0.42 + noise(x + v * 32, y, 4, 128, 36) * 0.24 - (crack < 1.8 ? 0.5 : 0) - (y > 28 ? 0.2 : 0);
     }, 0.5);
-    set.color[`wall_cracked_${v}`] = weak.color;
-    set.normal[`wall_cracked_${v}`] = weak.normal;
+    set.color[`wall_cracked_${v}`] = broken.color;
+    set.normal[`wall_cracked_${v}`] = broken.normal;
 
     // Rubble: scattered lumps with soft gaps, drawn over any floor.
     const lumps = Array.from({ length: 12 }, (_, i) => ({ x: 4 + rand(i, v, 41) * 24, y: 5 + rand(i, v, 42) * 22, r: 2 + rand(i, v, 43) * 3.4 }));
     const lump = (x, y) => Math.max(0, ...lumps.map((l) => 1 - Math.hypot(x - l.x, (y - l.y) * 1.25) / l.r));
-    const rubble = surface(32, 32, 'rock', (x, y) => Math.sqrt(lump(x, y)) * 7, (x, y) => 0.45 + rand(x, y, 44) * 0.2, 0.5);
+    const rubble = surface(32, 32, top, (x, y) => Math.sqrt(lump(x, y)) * 7, (x, y) => 0.45 + rand(x, y, 44) * 0.2, 0.5);
     for (let y = 0; y < 32; y++) {
       for (let x = 0; x < 32; x++) {
         if (lump(x, y) > 0.05) continue;
@@ -137,13 +144,12 @@ export function buildTerrain() {
     for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) if (rubble.color.alpha(x, y) && !rubble.normal.alpha(x, y)) rubble.normal.set(x, y, [128, 128, 255, 255]);
     set.normal[`rubble_${v}`] = rubble.normal;
   }
-  addRails(set);
   // Rims where a wall top meets open floor. Bits: 1 north, 2 east, 4 west.
   for (let mask = 1; mask < 8; mask++) {
     const s = new Sprite(32, 32);
     const flat = new Sprite(32, 32);
     const edge = (x, y, depth, facing) => {
-      s.set(x, y, hex(depth === 0 ? '#0b1a24' : depth === 1 ? '#5b9096' : '#3d6f78'));
+      s.set(x, y, hex(rims[depth]));
       flat.set(x, y, facing);
     };
     for (let i = 0; i < 32; i++) {
@@ -156,5 +162,4 @@ export function buildTerrain() {
     set.color[`wall_edge_${mask}`] = s;
     set.normal[`wall_edge_${mask}`] = flat;
   }
-  return set;
 }

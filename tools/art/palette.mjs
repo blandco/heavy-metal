@@ -16,6 +16,8 @@ export const RAMPS = {
   lamp: ['#ffd873', '#ffe79c', '#fff3c4', '#fffbe6', '#ffffff'],
   eye: ['#d11f2f', '#ff3b3b', '#ff6a4d', '#ff9c70', '#ffe0c0'],
   crystal: ['#2aa7a5', '#4fd0c6', '#86eadb', '#bff8ec', '#ffffff'],
+  iron: ['#15181f', '#242934', '#383e4b', '#565d6b', '#838b98'],
+  brick: ['#1e1212', '#33201d', '#4b2f28', '#694538', '#8c6350'],
   hot: ['#d94a0a', '#ff7a1a', '#ffa63d', '#ffd873', '#fff6d0'],
 };
 /** These ramps light themselves: they are copied to the matching _glow frame. */

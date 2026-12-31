@@ -3,5 +3,9 @@
   "shatter": { "title": "SHATTER 5 CRYSTALS", "module": "coil", "ticks": 660, "targets": 5 },
   "nest": { "title": "CLEAR THE NEST UNHURT", "module": "lens", "ticks": 960, "walkers": 4, "spawnGapTicks": 26 },
   "flood": { "title": "STAY IN THE RING", "module": "piston", "ticks": 510, "radius": 66, "graceTicks": 100, "geyserGapTicks": 34, "geyserWarnTicks": 44, "bullets": 5, "bulletSpeed": 90, "drift": [60, 20] },
-  "cart": { "title": "STOP THE RUNAWAY CART", "module": "core", "ticks": 660 }
+  "cart": { "title": "STOP THE RUNAWAY CART", "module": "core", "ticks": 660 },
+  "chain": { "title": "CARTS ONLY: BLOW UP THE HULKS", "module": "coil", "ticks": 1320, "husks": 3, "cartPace": 1.35, "cartGapTicks": 60 },
+  "lift": { "title": "HOLD THE LIFT", "module": "lens", "ticks": 780, "hp": 16, "radius": 22, "waveGapTicks": 170, "bearerWave": 3, "biteTicks": 48 },
+  "switches": { "title": "HIT THE LIT SWITCHES", "module": "piston", "ticks": 840, "count": 4, "radius": 24, "legs": [150, 330], "ringBullets": 8, "bulletSpeed": 80 },
+  "overheat": { "title": "STAY OUT OF THE SLAG", "module": "core", "ticks": 630, "startRadius": 250, "endRadius": 62, "closeTicks": 420, "drift": [70, 34], "maxBurns": 3 }
 }

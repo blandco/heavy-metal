@@ -15,6 +15,8 @@ uniform float uScroll;
 uniform float uRows;
 uniform float uFlood;
 uniform float uDetail;
+uniform float uMolten;
+uniform vec3 uIsland;
 uniform vec3 uAmbient;
 uniform vec4 uLights[${LIGHTS}];
 uniform vec3 uColors[${LIGHTS}];
@@ -40,6 +42,9 @@ void main() {
   float mask = texture2D(iChannel0, vec2(cell.x / 20.0, cell.y / uRows)).r;
   float wobble = noise(world * 0.09 + uTime * 0.35) - 0.5;
   float film = uFlood * 1.25 - noise(world * 0.035) * 0.75;
+  // Slag closes in around an island instead of rising everywhere at once.
+  float shore = length(world - uIsland.xy) - uIsland.z;
+  if (uIsland.z > 0.0) film = uFlood * 1.1 * smoothstep(-6.0, 10.0, shore);
   float level = max(mask, film) + wobble * 0.22;
   if (level < 0.5) discard;
 
@@ -56,6 +61,22 @@ void main() {
     float front = r.z * r.w;
     ripple += (1.0 - r.z) * smoothstep(3.0, 0.0, abs(d - front));
     ripple += (1.0 - r.z) * 0.5 * smoothstep(2.0, 0.0, abs(d - front * 0.55));
+  }
+
+  if (uMolten > 0.5) {
+    // Bright veins between plates of dark crust, lit from within.
+    vec2 drift = world + vec2(uTime * 2.4, uTime * 4.2);
+    float plates = noise(drift * 0.055) * 0.65 + noise(drift * 0.14 + 3.0) * 0.35;
+    float vein = 1.0 - smoothstep(0.0, 0.11, abs(plates - 0.5));
+    float heat = clamp(0.2 + vein * 0.52 + (n2 - 0.5) * 0.35 + ripple * 0.4 + 0.06 * sin(uTime * 1.3 + world.y * 0.02), 0.0, 1.0);
+    heat = floor(heat * 6.0 + 0.5) / 6.0;
+    vec3 molten = mix(vec3(0.17, 0.05, 0.04), vec3(0.62, 0.18, 0.03), smoothstep(0.0, 0.45, heat));
+    molten = mix(molten, vec3(0.88, 0.42, 0.06), smoothstep(0.45, 0.8, heat));
+    molten = mix(molten, vec3(1.0, 0.72, 0.26), smoothstep(0.8, 1.0, heat));
+    float rim = step(level, 0.57 + wobble * 0.08);
+    molten = mix(molten, vec3(1.0, 0.8, 0.36), rim * 0.8);
+    gl_FragColor = vec4(molten, 1.0);
+    return;
   }
 
   // Posterized like the sprites, so water sits in the same palette.
@@ -87,8 +108,11 @@ void main() {
   gl_FragColor = vec4(color * alpha, alpha);
 }`;
 
-/** One full-view shader that draws all water, using a mask made from the level tiles. */
-export class WaterView {
+export const LIQUIDS = { water: '~', slag: 's' } as const;
+export type Liquid = keyof typeof LIQUIDS;
+
+/** One full-view shader that draws all of one liquid, using a mask made from the level tiles. */
+export class LiquidView {
   private readonly shader: Phaser.GameObjects.Shader;
   private readonly ripples = Array.from({ length: RIPPLES }, () => ({ x: 0, y: 0, age: 1, size: 0 }));
   private readonly lightData = new Array<number>(LIGHTS * 4).fill(0);
@@ -97,8 +121,11 @@ export class WaterView {
   private next = 0;
   private time = 0;
 
-  constructor(scene: Phaser.Scene, private readonly level: Level) {
-    const key = 'water-mask';
+  private readonly tile: string;
+
+  constructor(scene: Phaser.Scene, private readonly level: Level, liquid: Liquid) {
+    this.tile = LIQUIDS[liquid];
+    const key = `${liquid}-mask`;
     if (scene.textures.exists(key)) scene.textures.remove(key);
     const canvas = scene.textures.createCanvas(key, level.cols, level.rows)!;
     const g = canvas.getContext();
@@ -106,14 +133,15 @@ export class WaterView {
     g.fillRect(0, 0, level.cols, level.rows);
     g.fillStyle = '#fff';
     for (let r = 0; r < level.rows; r++) {
-      for (let c = 0; c < level.cols; c++) if (isWet(level, c, r)) g.fillRect(c, r, 1, 1);
+      for (let c = 0; c < level.cols; c++) if (isWet(level, c, r, this.tile)) g.fillRect(c, r, 1, 1);
     }
     canvas.refresh();
     canvas.setFilter(Phaser.Textures.FilterMode.LINEAR);
 
-    const base = new Phaser.Display.BaseShader('water', FRAGMENT, undefined, {
+    const base = new Phaser.Display.BaseShader(liquid, FRAGMENT, undefined, {
       uTime: { type: '1f', value: 0 }, uScroll: { type: '1f', value: 0 }, uRows: { type: '1f', value: level.rows },
-      uFlood: { type: '1f', value: 0 }, uDetail: { type: '1f', value: 1 }, uAmbient: { type: '3f', value: { x: 1, y: 1, z: 1 } },
+      uFlood: { type: '1f', value: 0 }, uDetail: { type: '1f', value: 1 },
+      uMolten: { type: '1f', value: liquid === 'slag' ? 1 : 0 }, uIsland: { type: '3f', value: { x: 0, y: 0, z: 0 } }, uAmbient: { type: '3f', value: { x: 1, y: 1, z: 1 } },
       uLights: { type: '4fv', value: this.lightData }, uColors: { type: '3fv', value: this.colorData },
       uRipples: { type: '4fv', value: this.rippleData },
     });
@@ -132,10 +160,11 @@ export class WaterView {
     this.next = (this.next + 1) % RIPPLES;
   }
 
-  update(dt: number, scroll: number, flood: number, rig: LightRig, detail: boolean): void {
+  /** @param flood how far it has risen, 0..1 @param island a circle that stays dry */
+  update(dt: number, scroll: number, flood: number, rig: LightRig, detail: boolean, island?: { x: number; y: number; radius: number } | null): void {
     // Wrapped so shader precision holds up in long sessions.
     this.time = (this.time + dt) % 900;
-    const wet = flood > 0.01 || this.anyWaterInView(scroll);
+    const wet = flood > 0.01 || this.anyInView(scroll);
     this.shader.setVisible(wet);
     if (!wet) return;
     for (let i = 0; i < LIGHTS; i++) {
@@ -158,22 +187,23 @@ export class WaterView {
     this.shader.setUniform('uTime.value', this.time);
     this.shader.setUniform('uScroll.value', scroll);
     this.shader.setUniform('uFlood.value', flood);
+    if (island) this.shader.setUniform('uIsland.value', { x: island.x, y: island.y, z: island.radius });
     this.shader.setUniform('uDetail.value', detail ? 1 : 0);
     this.shader.setUniform('uAmbient.value', { x: rig.ambient.r, y: rig.ambient.g, z: rig.ambient.b });
   }
 
-  private anyWaterInView(scroll: number): boolean {
+  private anyInView(scroll: number): boolean {
     const first = Math.floor(scroll / 32);
     for (let r = first; r <= first + 12; r++) {
-      for (let c = 0; c < this.level.cols; c++) if (this.level.tileAt(c, r) === '~') return true;
+      for (let c = 0; c < this.level.cols; c++) if (this.level.tileAt(c, r) === this.tile) return true;
     }
     return false;
   }
 }
 
-/** Walls beside water count as wet, so it reaches right up to them. */
-function isWet(level: Level, c: number, r: number): boolean {
-  if (level.tileAt(c, r) === '~') return true;
+/** Walls beside a liquid count as wet, so it reaches right up to them. */
+function isWet(level: Level, c: number, r: number, tile: string): boolean {
+  if (level.tileAt(c, r) === tile) return true;
   if (level.tileAt(c, r) !== '#') return false;
-  return level.tileAt(c + 1, r) === '~' || level.tileAt(c - 1, r) === '~' || level.tileAt(c, r + 1) === '~' || level.tileAt(c, r - 1) === '~';
+  return level.tileAt(c + 1, r) === tile || level.tileAt(c - 1, r) === tile || level.tileAt(c, r + 1) === tile || level.tileAt(c, r - 1) === tile;
 }

@@ -21,7 +21,7 @@ export const powder: Behavior = {
   },
   step(e, world) {
     if (e.state === 'roll') stepRoll(e, world);
-    else if (e.state === 'fuse' && --e.timer <= 0) world.detonate(e, cfg.blastRadius, cfg.blastDamage);
+    else if (e.state === 'fuse' && --e.timer <= 0) world.detonate(e, cfg.blastRadius, cfg.blastDamage, 'cart');
   },
   onDeath(e, world, source) {
     if (e.state === 'fuse') return true;
@@ -32,6 +32,7 @@ export const powder: Behavior = {
   },
 };
 
+/** A direction, longer than 1 for a cart that is in a hurry. */
 export function roll(e: Enemy, dx: number, dy: number): void {
   setState(e, 'roll', 0);
   e.vx = dx * cfg.speed;
@@ -47,7 +48,8 @@ function stepRoll(e: Enemy, world: World): void {
   // On a rail it turns back where the rail ends; loose carts bounce off anything solid.
   const onRail = rail === '=' || rail === '|';
   const end = onRail ? ahead !== '=' && ahead !== '|' : level.solidAtPoint(e.x + sx * 19, e.y + sy * 19);
-  if (end) roll(e, -sx, -sy);
+  if (end) roll(e, -e.vx / cfg.speed, -e.vy / cfg.speed);
+  if (!onRail) level.resolveCircle(e, cfg.radius - 2);
   e.x += e.vx * TICK_SECONDS;
   e.y += e.vy * TICK_SECONDS;
   e.anim++;
