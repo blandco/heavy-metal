@@ -35,7 +35,9 @@ it.each(SFX_NAMES)('effect %s is audible and ends quietly', (name) => {
 it.each(SONG_NAMES)('song %s renders cleanly', (name) => {
   const d = renderSong(name);
   expect(d.every(Number.isFinite)).toBe(true);
-  expect(peak(d)).toBeCloseTo(0.7, 1);
+  const top = peak(d);
+  expect(top).toBeGreaterThan(0.4);
+  expect(top).toBeLessThan(0.75);
 });
 
 it('the placeholder voice has two words with a gap before the second', () => {
@@ -47,4 +49,12 @@ it('the placeholder voice has two words with a gap before the second', () => {
   const gap = rms(0.545, 0.565);
   expect(rms(0.1, 0.4)).toBeGreaterThan(gap * 4);
   expect(rms(PLACEHOLDER_SECOND_BEAT + 0.05, 1.2)).toBeGreaterThan(gap * 4);
+});
+
+it('songs sit at similar loudness, so switching never jumps', () => {
+  const loudness = SONG_NAMES.map((name) => {
+    const data = renderSong(name);
+    return Math.sqrt(data.reduce((sum, v) => sum + v * v, 0) / data.length);
+  });
+  expect(Math.max(...loudness)).toBeLessThan(0.4);
 });

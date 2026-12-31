@@ -15,11 +15,15 @@ interface Song {
   arp?: string[];
   /** Lead bars are written against the key, not the bar root. */
   lead?: string[];
+  /** Low power chords: each note sounds with its fifth and octave. */
+  power?: string[];
   kick: string[];
   snare: string[];
   hat: string[];
   metal?: string[];
   drive: number;
+  /** Peak level, for songs dense enough to sound louder than the rest. */
+  peak?: number;
 }
 
 const SONGS = {
@@ -74,6 +78,21 @@ const SONGS = {
     snare: ['. . . . x . . o . . . . x . . .', '. . . . x . . o . . o . x . x x'],
     hat: ['. o x o . o x o . o x o . o x o'], metal: ['x . . . . . . . . . . . . . . .'],
   },
+  metal: {
+    bpm: 186, key: 38, roots: [0, 0, 3, 1, 0, 0, 6, 5], drive: 3, peak: 0.5,
+    bass: ['0 . 0 0 0 . 0 0 0 . 0 0 0 . 0 0'],
+    power: [
+      '0 . 0 0 0 . 0 0 12 - . 0 10 - 7 .', '0 . 0 0 0 . 0 0 6 - - 5 - - 3 .',
+      '0 . 0 0 0 . 0 0 12 - . 0 10 - 7 .', '0 - - - - - 0 0 1 - 0 0 5 - 3 -'],
+    lead: [
+      '24 - - - 27 - 26 - 24 - - - 19 - - -', '24 27 31 36 31 27 24 27 31 36 39 36 31 - - -',
+      '27 - - - 31 - 34 - 39 - - - 38 - 34 -', '37 - 36 - 32 - 29 - 25 - - - 24 - - -',
+      '36 - - - 39 - 38 - 36 - - - 31 - - -', '36 39 43 39 36 31 36 39 43 48 43 39 36 - - -',
+      '42 - - 40 - - 37 - 42 - - - 36 - - -', '41 - 40 - 41 - 36 - 33 - 29 - 25 - 24 -'],
+    kick: ['x o x x x o x x x o x x x o x x', 'x x x x . . x x x x x x . x x x'],
+    snare: ['. . . . x . . . . . . . x . . .', '. . . . x . . . . . . . x . x x'],
+    hat: ['x . o . x . o . x . o . x . o .'], metal: ['x . . . . . . . . . . . . . . .'],
+  },
 } satisfies Record<string, Song>;
 
 export type SongName = keyof typeof SONGS;
@@ -116,6 +135,10 @@ export function renderSong(name: SongName): Float32Array {
   line(song.arp, true, 12, { wave: 'square', level: 0.1, decay: 3.2, detune: 0, cutoff: 4200 });
   line(song.lead, false, 12, { wave: 'saw', level: 0.15, decay: 0.7, detune: 0.006, cutoff: 3600 });
 
+  for (const [interval, level] of [[0, 0.34], [7, 0.26], [12, 0.18]] as const) {
+    line(song.power, true, interval, { wave: 'saw', level, decay: 2.2, detune: 0.007, cutoff: 2600 });
+  }
+
   const drums = (bars: string[] | undefined, hit: (at: number, level: number) => void) => {
     if (!bars) return;
     song.roots.forEach((_, bar) =>
@@ -135,7 +158,7 @@ export function renderSong(name: SongName): Float32Array {
   });
 
   for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i]! * song.drive);
-  return normalize(out, 0.7);
+  return normalize(out, song.peak ?? 0.7);
 }
 
 function parseBar(bar: string, song: string): string[] {

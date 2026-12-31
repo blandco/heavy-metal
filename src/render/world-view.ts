@@ -23,6 +23,8 @@ export class WorldView {
   readonly water: WaterView;
   /** Added to every zone's ambient light, for the art test room. */
   ambientOverride: number | null = null;
+  /** Furnace light for the hidden mode. */
+  hot = false;
   /** Top of the view, interpolated and shaken. */
   scrollX = 0;
   scrollY = 0;
@@ -41,6 +43,7 @@ export class WorldView {
     this.atmosphere = new Atmosphere(scene);
     this.warnings = Array.from({ length: 8 }, () =>
       scene.add.image(0, 0, 'fx', 'warn').setDepth(DEPTH.groundFx).setTint(0xff8f33).setVisible(false));
+    this.hot = world.metal;
     this.flood = scene.add.image(0, 0, 'fx', 'ring').setDepth(DEPTH.groundFx).setTint(0xffd873).setVisible(false);
     scene.cameras.main.setBackgroundColor(0x0b1a24);
   }
@@ -56,6 +59,12 @@ export class WorldView {
     rig.ambient.r = o ?? zone.ambient.r * dim;
     rig.ambient.g = o ?? zone.ambient.g * dim;
     rig.ambient.b = o ?? zone.ambient.b * dim;
+
+    if (this.hot) {
+      rig.ambient.r = rig.ambient.r * 1.2 + 0.12;
+      rig.ambient.g *= 0.72;
+      rig.ambient.b *= 0.62;
+    }
 
     rig.begin();
     this.level.update(camY, rig, this.time);
@@ -104,7 +113,7 @@ export class WorldView {
         this.actors.player(e.player).shot();
         const d = DIR_VECTORS[e.dir]!;
         if (e.kind === 'rivetGun') fx.casing(e.x - d.x * 14, e.y - d.y * 14, e.dir);
-        if (e.kind === 'heavyBreaker') fx.shake(2.2);
+        if (e.kind === 'heavyBreaker') fx.shake(this.world.metal ? 0.7 : 2.2);
         break;
       }
       case 'bulletHitWall':

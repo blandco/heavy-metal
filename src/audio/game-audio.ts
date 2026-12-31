@@ -15,7 +15,8 @@ export class GameAudio {
   music(world: World): void {
     // The boss's death plays out without music.
     if (world.boss?.beaten) return;
-    if (world.breaker) this.audio.playMusic('breaker');
+    if (world.metal) this.audio.playMusic('metal');
+    else if (world.breaker) this.audio.playMusic('breaker');
     else this.audio.playMusic(world.boss ? 'boss' : 'level');
   }
 
@@ -37,7 +38,7 @@ export class GameAudio {
       case 'shot':
         if (e.kind === 'rivetGun') a.play('rivet', { pan, volume: 0.5, rate: vary });
         else if (e.kind === 'brineCutter') a.play('cutter', { pan, volume: 0.5, rate: vary });
-        else a.play('breakerShot', { pan, volume: 0.8, rate: vary });
+        else a.play('breakerShot', { pan, volume: world.metal ? 0.45 : 0.8, rate: vary });
         break;
       case 'enemyHit': case 'tileHit': a.play('hit', { pan, volume: 0.35, rate: vary }); break;
       case 'enemyKilled': a.play(e.kind === 'target' ? 'shatter' : 'explosion', { pan, volume: 0.75, rate: vary }); break;
@@ -72,7 +73,7 @@ export class GameAudio {
       case 'bossCharge': a.play('bossRoar', { volume: 0.8, rate: 1.2 }); break;
       case 'bossSlam': a.play('bigExplosion', { pan, volume: 0.8 }); break;
       case 'bossDefeated': a.stopMusic(0.5); a.play('bigExplosion'); break;
-      case 'levelCleared': a.play('challengeWin'); a.playMusic('title'); break;
+      case 'levelCleared': a.play('challengeWin'); a.playMusic(world.metal ? 'metal' : 'title'); break;
       case 'continueStarted': case 'gameOver': a.stopMusic(0.8); break;
       default: break;
     }

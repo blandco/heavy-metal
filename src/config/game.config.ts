@@ -2,6 +2,8 @@
 export const GAME_CONFIG = {
   title: 'HEAVY BREAKER',
   superWeaponName: 'HEAVY BREAKER',
+  /** The hidden mode on the title screen. */
+  metalModeName: 'HEAVY METAL',
   announcerPath: '/audio/announcer.wav',
 } as const;
 

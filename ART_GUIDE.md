@@ -20,7 +20,7 @@ All art loads from atlases in `public/atlases`. Replace a sheet, keep its frame 
 
 Each lit atlas is three files: `name.png`, `name_n.png` and `name.json` (Phaser JSON hash). The normal map must have the same size and layout as the color sheet. To add an atlas, list it in `src/data/atlases.json`.
 
-Fonts are `public/fonts/small`, `medium` and `big`, each a PNG and BMFont XML. They hold capitals, digits and basic punctuation.
+Fonts are `public/fonts/small`, `medium`, `big` and `chrome`, each a PNG and BMFont XML. They hold capitals, digits and basic punctuation.
 
 ## Rules
 
@@ -109,6 +109,8 @@ These are unlit and centered on their position. The game tints the white ones.
 | `scorch_0`, `scorch_1` | 72x56, 40x32 | 1 | yes |
 | `glow`, `ring` | 128x128 | 1 | yes |
 | `burst_0`, `burst_1` | 372x128, 492x172 | 1 | no |
+| `burst_metal_0`, `burst_metal_1` | 372x128, 432x164 | 1 | no |
+| `infinity` | 44x22 | 1 | no |
 | `shaft` | 96x192 | 1 | yes |
 | `shadow` | 48x28 | 1 | yes |
 | `warn` | 48x32 | 1 | yes |

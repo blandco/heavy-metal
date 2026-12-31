@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { GAME_CONFIG } from '../config/game.config';
 import challengeData from '../data/challenges.json';
 import modulesData from '../data/modules.json';
 import playerData from '../data/player.json';
@@ -62,6 +63,11 @@ export class HudScene extends Phaser.Scene {
     this.bars = this.add.graphics();
     this.slots = new Map(MODULE_IDS.map((id, i) => [
       id, this.add.image(SLOT_X + i * SLOT_GAP, SLOT_Y, 'props', `module_${id}`).setScale(0.75).setOrigin(0.5, 0.55)]));
+    if (this.world.metal) {
+      for (const slot of this.slots.values()) slot.setVisible(false);
+      this.add.image(32, SLOT_Y, 'fx', 'infinity');
+      text(this, 60, SLOT_Y - 4, 'small', GAME_CONFIG.metalModeName, COLOR.orange);
+    }
     this.playerText = [text(this, 8, 7, 'small', ''), text(this, VIEW_W - 8, 7, 'small', '').setOrigin(1, 0)];
     this.score = text(this, VIEW_W / 2, 6, 'medium', '0').setOrigin(0.5, 0);
     this.chain = text(this, VIEW_W / 2, 24, 'small', '', COLOR.orange).setOrigin(0.5, 0);
@@ -93,7 +99,7 @@ export class HudScene extends Phaser.Scene {
     else if (e.type === 'moduleExpired') this.showToast(`${e.module} lost`);
     else if (e.type === 'partnerPulled') this.showToast(`P${e.player + 1} pulled along: stay together`);
     else if (e.type === 'challengeFailed') this.showToast('Challenge failed: the pad will reset');
-    else if (e.type === 'challengeWon') this.showToast(`Challenge won +${scoring.challengePoints}`);
+    else if (e.type === 'challengeWon') this.showToast(`Challenge won +${scoring.challengePoints}${this.world.metal ? '  armor up' : ''}`);
   }
 
   /** Called by the game scene each frame, after the world view has moved. */
@@ -177,6 +183,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private drawSlots(): void {
+    if (this.world.metal) return;
     const { modules } = this.world;
     MODULE_IDS.forEach((id, i) => {
       const x = SLOT_X + i * SLOT_GAP;

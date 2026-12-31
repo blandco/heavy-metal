@@ -1,5 +1,6 @@
 import challengeData from '../data/challenges.json';
 import enemyData from '../data/enemies.json';
+import metalData from '../data/metal.json';
 import modulesData from '../data/modules.json';
 import playerData from '../data/player.json';
 import scenery from '../data/scenery.json';
@@ -32,6 +33,8 @@ const CAMERA_MAX_STEP = 3.5;
 const PICKUP_RADIUS = 22;
 const ENEMY_BULLET_RADIUS = 4;
 
+/** Metal: unlimited HEAVY BREAKER without its shield, one life, and a much angrier mine. */
+export type Mode = 'normal' | 'metal';
 export type WorldStatus = 'playing' | 'continue' | 'gameover' | 'cleared';
 
 export interface Breaker {
@@ -68,7 +71,8 @@ export class World {
   bonus: ClearBonus | null = null;
   camY: number;
   prevCamY: number;
-  continuesLeft = playerData.continues;
+  readonly metal: boolean;
+  continuesLeft: number;
   continueTicksLeft = 0;
   /** Set from the announcer clip, so BREAKER lands on its word. */
   secondBeatTicks = 44;
@@ -86,18 +90,26 @@ export class World {
   private readonly spawns: { kind: EnemyKind; x: number; y: number }[] = [];
   private readonly waves: LevelData['waves'];
 
-  constructor(data: LevelData, playerCount = 1, seed = 1) {
+  constructor(data: LevelData, playerCount = 1, seed = 1, mode: Mode = 'normal') {
+    this.metal = mode === 'metal';
+    this.continuesLeft = this.metal ? metalData.continues : playerData.continues;
     this.rng = createRng(seed);
     this.level = new Level(data);
     this.camY = this.prevCamY = this.level.height - VIEW_H;
-    this.waves = [...data.waves].sort((a, b) => a.row - b.row);
+    // Every wave comes back a few rows later, first from the other side.
+    const echoes = this.metal ? metalData.echoRows.flatMap((after, i) =>
+      data.waves.map((w) => ({ ...w, row: w.row + after, cols: i % 2 ? w.cols : w.cols.map((c) => this.level.cols - 1 - c) }))) : [];
+    this.waves = [...data.waves, ...echoes].sort((a, b) => a.row - b.row);
     const enemyByChar: Record<string, EnemyKind> = { W: 'walker', T: 'turret', D: 'drill' };
     const pickupByChar: Record<string, PickupKind> = { r: 'rivetGun', b: 'brineCutter', d: 'charges', h: 'armor' };
     for (const p of this.level.placements) {
       const enemy = enemyByChar[p.char];
       const pickup = pickupByChar[p.char];
       if (enemy) this.spawns.push({ kind: enemy, x: p.x, y: p.y });
-      else if (pickup) this.dropPickup(pickup, p.x, p.y);
+      else if (pickup) {
+        // Nobody needs a smaller gun in metal mode.
+        if (!this.metal || pickup === 'charges' || pickup === 'armor') this.dropPickup(pickup, p.x, p.y);
+      }
       else this.challenges.addPad(p.char, p.x, p.y);
     }
     this.spawns.sort((a, b) => b.y - a.y);
@@ -115,7 +127,7 @@ export class World {
     const id = this.players.length;
     const p: Player = {
       ...point(), id, state: 'active', vx: 0, vy: 0, aim: 6, cooldown: 0, weapon: 'rivetGun',
-      lives: playerData.lives, armor: playerData.armor, invulnerable: 0, respawnTimer: 0,
+      lives: this.metal ? metalData.lives : playerData.lives, armor: playerData.armor, invulnerable: 0, respawnTimer: 0,
       charges: playerData.chargeStock, chargeCooldown: 0, chargeRestock: 0, hits: 0, inWater: false,
     };
     this.players.push(p);
@@ -299,7 +311,7 @@ export class World {
 
   private summonBoss(): void {
     if (this.boss) return;
-    this.boss = new Boss();
+    this.boss = new Boss(this.metal ? metalData.bossHpScale : 1);
     this.events.push({ type: 'bossArrived' });
   }
 
@@ -333,6 +345,11 @@ export class World {
   }
 
   // ---- Player actions ------------------------------------------------------
+
+  /** Whether this player's gun is the HEAVY BREAKER right now. */
+  wields(p: Player): boolean {
+    return this.metal || this.breaker?.owner === p.id;
+  }
 
   isShielded(p: Player): boolean {
     return this.godMode || this.breaker?.owner === p.id || Boolean(this.boss?.beaten);
@@ -398,7 +415,7 @@ export class World {
   }
 
   private fire(p: Player): void {
-    const kind = this.breaker?.owner === p.id ? 'heavyBreaker' : p.weapon;
+    const kind = this.wields(p) ? 'heavyBreaker' : p.weapon;
     const weapon = weapons[kind];
     p.cooldown = Math.max(1, Math.round(weapon.fireIntervalTicks * this.modules.fireIntervalScale));
     const dir = DIR_VECTORS[p.aim]!;
@@ -567,8 +584,9 @@ export class World {
     if (!b) return;
     b.x = b.prevX = x;
     b.y = b.prevY = y;
-    b.vx = Math.cos(angle) * speed;
-    b.vy = Math.sin(angle) * speed;
+    const v = speed * (this.metal ? metalData.enemyBulletSpeedScale : 1);
+    b.vx = Math.cos(angle) * v;
+    b.vy = Math.sin(angle) * v;
     b.age = 0;
   }
 
@@ -708,6 +726,10 @@ export class World {
 
   /** A won module flies to the nearest player, so whoever is closest finishes the set. */
   awardModule(preferred: ModuleId, x: number, y: number): void {
+    if (this.metal) {
+      this.metalReward(x, y);
+      return;
+    }
     const grounded: ModuleId[] = [];
     for (let i = 0; i < this.pickups.count; i++) {
       const kind = this.pickups.items[i]!.kind;
@@ -715,6 +737,14 @@ export class World {
     }
     const id = this.modules.nextReward(preferred, grounded);
     if (id) this.dropPickup(id, x, y, Infinity, true);
+  }
+
+  /** Modules mean nothing in metal mode, so a challenge pays out as a blast and some armor. */
+  private metalReward(x: number, y: number): void {
+    for (const p of this.players) {
+      if (p.state === 'active') p.armor = Math.min(playerData.armor, p.armor + metalData.challengeArmor);
+    }
+    this.blast(x, y);
   }
 
   private stepPickups(): void {
@@ -770,6 +800,7 @@ export class World {
 
   /** Adds a module to the shared set; the player who completes it wields the weapon. */
   collectModule(id: ModuleId, playerId: number, x: number, y: number): void {
+    if (this.metal) return;
     if (this.modules.add(id)) this.events.push({ type: 'moduleCollected', x, y, module: id });
     if (this.modules.complete && !this.sequence) this.sequence = new BreakerSequence(playerId, this.secondBeatTicks);
   }
@@ -800,14 +831,19 @@ export class World {
       if (isModule(this.pickups.items[i]!.kind)) this.pickups.release(i);
     }
     this.breaker = { owner: owner.id, ticksLeft: modulesData.breakerTicks, bossDamage: this.breaker?.bossDamage ?? 0 };
+    this.blast(owner.x, owner.y);
+  }
+
+  /** Wipes the screen of shots and small machines. */
+  private blast(x: number, y: number): void {
     this.clearEnemyBullets(true);
-    this.damageTilesNear(owner.x, owner.y, modulesData.blastTileRadius, modulesData.blastDamage);
+    this.damageTilesNear(x, y, modulesData.blastTileRadius, modulesData.blastDamage);
     for (let i = this.enemies.count - 1; i >= 0; i--) {
       const e = this.enemies.items[i]!;
       if (this.inView(e.x, e.y, 0)) this.hurtEnemy(i, modulesData.blastDamage);
     }
     this.boss?.hit(modulesData.blastDamage, true, this);
-    this.events.push({ type: 'breakerBlast', x: owner.x, y: owner.y });
+    this.events.push({ type: 'breakerBlast', x, y });
   }
 
   /** Debug: jump the camera and players to the boss arena. */

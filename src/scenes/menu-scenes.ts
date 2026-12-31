@@ -11,7 +11,17 @@ import { IDLE_INPUT } from '../sim/types';
 import { World } from '../sim/world';
 import type { Device } from '../input/input-hub';
 import type { GameResult } from './game-scene';
+import { ImpactWords, type ImpactSpot } from './impact-words';
 import { COLOR, MenuList, text, type MenuItem } from './ui';
+
+/** Where the hidden mode's name hits the title screen. */
+const METAL_SPOTS: ImpactSpot[] = [
+  { x: 290, y: 52, angle: -6, scale: 1.3, burstScale: 0.95 },
+  { x: 344, y: 124, angle: 4, scale: 1.55, burstScale: 0.95 },
+];
+const METAL_WORD = 'METAL';
+const METAL_SILENCE_TICKS = 9;
+const METAL_HOLD_TICKS = 50;
 
 const QUALITIES: Quality[] = ['low', 'medium', 'high'];
 const onOff = (v: boolean) => (v ? 'on' : 'off');
@@ -59,6 +69,11 @@ export class TitleScene extends Phaser.Scene {
   private menu: MenuList | null = null;
   private layer!: Phaser.GameObjects.Container;
   private stepper!: FixedStepper;
+  private metalWords!: ImpactWords;
+  private shade!: Phaser.GameObjects.Rectangle;
+  private onMain = false;
+  /** Ticks into the hidden mode's entrance, or null when it is not playing. */
+  private entrance: number | null = null;
 
   constructor() {
     super('title');
@@ -74,14 +89,71 @@ export class TitleScene extends Phaser.Scene {
     this.view = new WorldView(this, this.world);
     this.layer = this.add.container(0, 0).setDepth(2000).setScrollFactor(0);
     this.stepper = new FixedStepper();
-    services.audio.playMusic('title');
+    this.shade = this.add.rectangle(320, 180, 680, 400, 0x050c11, 0.8).setScrollFactor(0).setDepth(1990).setVisible(false);
+    this.metalWords = new ImpactWords(this, GAME_CONFIG.metalModeName.split(' '), METAL_SPOTS, 'chrome', 'burst_metal', 2100);
+    this.entrance = null;
+    this.view.hot = services.mode === 'metal';
+    services.audio.playMusic(services.mode === 'metal' ? 'metal' : 'title');
     services.input.settle();
+    services.input.listenForWords(true);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => services.input.listenForWords(false));
+    this.showMain();
+  }
+
+  /** The horns, or typing METAL. Doing it again goes back to normal. */
+  private toggleMetal(): void {
+    services.audio.unlock();
+    if (services.mode === 'metal') {
+      services.mode = 'normal';
+      this.view.hot = false;
+      services.audio.play('menuSelect');
+      services.audio.playMusic('title');
+      this.showMain();
+      return;
+    }
+    services.mode = 'metal';
+    this.clear();
+    this.shade.setVisible(true);
+    this.entrance = 0;
+    services.audio.cutToSilence();
+  }
+
+  /** Silence, HEAVY, then METAL on the clip's second beat, then the menu comes back louder. */
+  private playEntrance(ticks: number): void {
+    const before = this.entrance!;
+    const now = (this.entrance = before + ticks);
+    const { audio } = services;
+    const first = METAL_SILENCE_TICKS;
+    const second = first + Math.round(audio.announcerSecondBeat * 60);
+    const passed = (at: number) => before < at && now >= at;
+    if (passed(first)) {
+      audio.endSilence();
+      audio.play('nameHit');
+      audio.playFirstWord();
+      this.view.effects.shake(6);
+    }
+    if (passed(second)) {
+      audio.play('nameHit');
+      audio.play('slam4');
+      audio.play('bigExplosion', { volume: 0.8 });
+      this.view.effects.shake(11);
+      this.view.hot = true;
+    }
+    this.metalWords.draw(0, now - first);
+    this.metalWords.draw(1, now - second);
+    if (now < second + METAL_HOLD_TICKS) return;
+    this.entrance = null;
+    services.input.settle();
+    audio.playMusic('metal');
     this.showMain();
   }
 
   private clear(): void {
     this.layer.removeAll(true);
     this.menu = null;
+    this.onMain = false;
+    this.metalWords.hide();
+    this.shade.setVisible(false);
   }
 
   /** Text joins the layer, so it stays put above the backdrop. */
@@ -99,16 +171,22 @@ export class TitleScene extends Phaser.Scene {
 
   private showMain(): void {
     this.clear();
-    const [first = '', ...rest] = GAME_CONFIG.title.split(' ');
-    this.put(320, 34, 'big', first).setScale(1.5);
-    this.put(320, 104, 'big', rest.join(' ')).setScale(1.5);
-    this.put(320, 176, 'small', 'The machines took the salt mine. Go down and shut off the core.', COLOR.teal);
-    this.list(196, [
+    this.onMain = true;
+    const metal = services.mode === 'metal';
+    if (metal) METAL_SPOTS.forEach((_, i) => this.metalWords.draw(i, 999));
+    else {
+      const [first = '', ...rest] = GAME_CONFIG.title.split(' ');
+      this.put(320, 34, 'big', first).setScale(1.5);
+      this.put(320, 104, 'big', rest.join(' ')).setScale(1.5);
+    }
+    if (metal) this.put(320, 200, 'small', 'One life. No shield. No continues.', COLOR.orange);
+    else this.put(320, 176, 'small', 'The machines took the salt mine. Go down and shut off the core.', COLOR.teal);
+    this.list(metal ? 218 : 196, [
       {
-        label: () => 'Start',
+        label: () => (metal ? 'Start loud' : 'Start'),
         choose: (e) => {
           services.audio.playAnnouncer();
-          this.scene.start('game', { device: e.device });
+          this.scene.start('game', { device: e.device, mode: services.mode });
         },
       },
       { label: () => 'High scores', choose: () => this.showScores() },
@@ -127,8 +205,8 @@ export class TitleScene extends Phaser.Scene {
 
   private showScores(): void {
     this.clear();
-    this.put(320, 34, 'medium', 'High scores', COLOR.teal);
-    loadScores().forEach((e, i) => {
+    this.put(320, 34, 'medium', services.mode === 'metal' ? 'Heavy Metal scores' : 'High scores', COLOR.teal);
+    loadScores(services.mode).forEach((e, i) => {
       this.put(320, 70 + i * 20, 'medium', `${String(i + 1).padStart(2)}  ${e.name.padEnd(3)}  ${String(e.score).padStart(7)}`, i === 0 ? COLOR.orange : COLOR.white);
     });
     this.list(300, [{ label: () => 'Back', choose: () => this.showMain() }]);
@@ -136,7 +214,10 @@ export class TitleScene extends Phaser.Scene {
 
   override update(_time: number, delta: number): void {
     const e = services.input.nextMenu();
-    if (e?.action === 'back') this.showMain();
+    const typed = services.input.takeWord(METAL_WORD);
+    if (this.entrance !== null) this.playEntrance(Math.min(delta, 100) * 0.06);
+    else if (this.onMain && (typed || (e?.action === 'start' && services.input.horns(e.device)))) this.toggleMetal();
+    else if (e?.action === 'back') this.showMain();
     else if (e) this.menu?.handle(e);
     const { world } = this;
     const sweep = [6, 7, 0, 7, 6, 5, 4, 5];
@@ -235,16 +316,20 @@ export class ResultScene extends Phaser.Scene {
     this.cursor = this.age = 0;
     services.input.settle();
     this.cameras.main.setBackgroundColor(0x0b1a24);
-    if (!result.cleared) services.audio.playMusic('title');
-    this.entering = result.ranked && rankOf(loadScores(), result.score) >= 0;
+    if (!result.cleared) services.audio.playMusic(result.mode === 'metal' ? 'metal' : 'title');
+    this.entering = result.ranked && rankOf(loadScores(result.mode), result.score) >= 0;
     if (this.entering) this.showEntry();
     else this.showTable(-1);
   }
 
   private heading(): void {
-    const { cleared, bonus, score } = this.result;
-    text(this, 320, 24, 'big', cleared ? 'Shaft clear' : 'Game over').setOrigin(0.5, 0);
-    text(this, 320, 73, 'small', cleared ? 'The core is dark. The mine is quiet again.' : 'Below, the machines keep digging.').setOrigin(0.5, 0);
+    const { cleared, bonus, score, mode } = this.result;
+    const metal = mode === 'metal';
+    const story = metal
+      ? (cleared ? 'The mine is slag. They heard it on the surface.' : 'Not loud enough.')
+      : (cleared ? 'The core is dark. The mine is quiet again.' : 'Below, the machines keep digging.');
+    text(this, 320, 24, metal ? 'chrome' : 'big', cleared ? 'Shaft clear' : 'Game over').setOrigin(0.5, 0);
+    text(this, 320, 73, 'small', story).setOrigin(0.5, 0);
     if (bonus) {
       text(this, 320, 87, 'small', `Clear ${bonus.clear}   Lives ${bonus.lives}   Time ${bonus.time}`, COLOR.teal).setOrigin(0.5, 0);
     }
@@ -271,7 +356,7 @@ export class ResultScene extends Phaser.Scene {
     this.entering = false;
     this.children.removeAll(true);
     this.heading();
-    loadScores().slice(0, MAX_SCORES).forEach((e, i) => {
+    loadScores(this.result.mode).slice(0, MAX_SCORES).forEach((e, i) => {
       text(this, 320, 128 + i * 19, 'medium', `${String(i + 1).padStart(2)}  ${e.name.padEnd(3)}  ${String(e.score).padStart(7)}`, i === mine ? COLOR.orange : COLOR.white).setOrigin(0.5, 0);
     });
     text(this, 320, 336, 'small', 'Press start', COLOR.teal).setOrigin(0.5, 0);
@@ -306,10 +391,10 @@ export class ResultScene extends Phaser.Scene {
 
   private save(): void {
     services.audio.play('extraLife');
-    const table = loadScores();
+    const table = loadScores(this.result.mode);
     const name = this.initials.map((i) => LETTERS[i]).join('').trim() || 'AAA';
     const rank = rankOf(table, this.result.score);
-    saveScores(insertScore(table, { name, score: this.result.score, players: this.result.players }));
+    saveScores(insertScore(table, { name, score: this.result.score, players: this.result.players }), this.result.mode);
     this.showTable(rank);
   }
 }

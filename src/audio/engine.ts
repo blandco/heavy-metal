@@ -82,6 +82,12 @@ export class AudioEngine {
     this.startAnnouncer(0);
   }
 
+  /** Only HEAVY: the hidden mode finishes the name with a crash instead. */
+  playFirstWord(): void {
+    this.startAnnouncer(0);
+    this.shout?.source.stop(this.context.currentTime + this.announcerSecondBeat - 0.04);
+  }
+
   stopAnnouncer(): void {
     this.shout?.source.stop();
     this.shout = null;

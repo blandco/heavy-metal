@@ -21,8 +21,8 @@ export class Boss implements Moving {
   y = -70;
   prevX = 320;
   prevY = -70;
-  hp = cfg.hp;
-  readonly maxHp = cfg.hp;
+  hp: number;
+  readonly maxHp: number;
   state: BossState = 'intro';
   timer = cfg.introTicks;
   anim = 0;
@@ -31,6 +31,10 @@ export class Boss implements Moving {
   private chargesLeft = 0;
   private side: -1 | 1 = 1;
   private nextAttack: 'sweep' | 'charge' = 'sweep';
+
+  constructor(hpScale = 1) {
+    this.hp = this.maxHp = cfg.hp * hpScale;
+  }
 
   get enraged(): boolean {
     return this.hp < this.maxHp * cfg.enrageFraction;
@@ -55,7 +59,8 @@ export class Boss implements Moving {
   hit(amount: number, fromBreaker: boolean, world: World): number {
     if (!this.fighting) return 0;
     let landed = amount;
-    if (fromBreaker) {
+    // Metal mode has no other gun, so there the weapon may finish the job.
+    if (fromBreaker && !world.metal) {
       if (!world.breaker) return 0;
       const cap = this.maxHp * modules.bossDamageCapFraction;
       landed = breakerBossDamage(this.hp, amount, world.breaker.bossDamage, cap);

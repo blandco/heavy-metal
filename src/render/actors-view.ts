@@ -133,12 +133,14 @@ export class PlayerView {
     const { x, y } = lerp(p, f.alpha);
     const aim = DIR_VECTORS[p.aim]!;
     const depth = actorDepth(y, f.camY);
-    const breaker = f.world.breaker?.owner === p.id;
+    const breaker = f.world.wields(p);
+    // Metal mode has the gun without the shield, and fires it for minutes, so it glows less.
+    const { metal } = f.world;
     const kind: BulletKind = breaker ? 'heavyBreaker' : p.weapon;
 
     const walkFrame = this.stepLegs(p, f);
     // Blink during the grace period after a hit.
-    const blink = p.invulnerable > 0 && !breaker && Math.floor(p.invulnerable / 4) % 2 === 0;
+    const blink = p.invulnerable > 0 && (metal || !breaker) && Math.floor(p.invulnerable / 4) % 2 === 0;
     const alpha = !blink ? 1 : settings.reducedEffects ? 0.8 : 0.35;
     const sink = p.inWater ? 4 : 0;
     this.legs.show(`${hero}_legs_${walkFrame}`, x, y + sink, depth, { wet: p.inWater, alpha: p.inWater ? 0.45 * alpha : alpha, time: f.time });
@@ -157,12 +159,12 @@ export class PlayerView {
       const step = Math.min(sprites.fx.muzzle - 1, Math.floor((1 - this.flash / FLASH_SECONDS) * sprites.fx.muzzle));
       this.muzzle.setFrame(muzzleFrame(p.aim, step)).setPosition(Math.round(mx), Math.round(my) - LIFT)
         .setDepth(aim.y < -0.1 ? depth - 0.001 : depth + 0.01).setScale(breaker ? 1.8 : 1);
-      f.rig.add(mx, my, breaker ? 200 : 125, breaker ? 0xff8f33 : 0xffc27a, settings.reducedEffects ? 0.6 : 1.3, 4);
+      f.rig.add(mx, my, breaker ? 200 : 125, breaker ? 0xff8f33 : 0xffc27a, settings.reducedEffects || metal ? 0.6 : 1.3, 4);
     }
     // A pool of light around the diver and a longer one along the beam.
     f.rig.add(x, y - 10, 100, LAMP, 0.75 * f.lamps, 10);
     f.rig.add(x + aim.x * 78, y + aim.y * 78 - 10, 150, LAMP, 1.05 * f.lamps, 9);
-    if (breaker) f.rig.add(x, y, 190, 0xff7a1a, 0.6 + Math.sin(f.time * 14) * 0.12, 8);
+    if (breaker && !metal) f.rig.add(x, y, 190, 0xff7a1a, 0.6 + Math.sin(f.time * 14) * 0.12, 8);
   }
 
   private stepLegs(p: Player, f: Frame): string {
@@ -322,7 +324,7 @@ export class ActorsView {
       const { x, y } = lerp(b, f.alpha);
       image.setFrame(`bullet_${b.kind}_${DIR_NAMES[b.dir]}`).setPosition(x, y - LIFT);
       const big = b.kind === 'heavyBreaker';
-      if (big || i % 3 === 0) f.rig.add(x, y, big ? 130 : 46, b.kind === 'brineCutter' ? 0x86eadb : 0xff9a3d, big ? 0.9 : 0.5, big ? 2.5 : 0.8);
+      if (big || i % 3 === 0) f.rig.add(x, y, big ? 130 : 46, b.kind === 'brineCutter' ? 0x86eadb : 0xff9a3d, big ? (f.world.metal ? 0.4 : 0.9) : 0.5, big ? 2.5 : 0.8);
     });
     this.charges.forEach((image, i) => {
       image.setVisible(i < charges.count);

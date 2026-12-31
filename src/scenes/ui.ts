@@ -3,7 +3,7 @@ import { services } from '../services';
 import type { MenuEvent } from '../input/input-hub';
 
 export const COLOR = { white: 0xffffff, dim: 0x8fa2a9, orange: 0xff8f33, teal: 0x86eadb, red: 0xff5a4d, ink: 0x0b1a24 } as const;
-export type Font = 'small' | 'medium' | 'big';
+export type Font = 'small' | 'medium' | 'big' | 'chrome';
 
 /** Fonts are capitals only. */
 export function text(scene: Phaser.Scene, x: number, y: number, font: Font, value: string, tint: number = COLOR.white): Phaser.GameObjects.BitmapText {

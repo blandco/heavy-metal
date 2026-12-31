@@ -18,3 +18,4 @@ writeAtlas(atlases, 'fx', buildFx());
 writeFont(fonts, 'small', buildFont(1, '#ffffff', '#ffffff', false), { width: 128, advance: 6, lineHeight: 10 });
 writeFont(fonts, 'medium', buildFont(2, '#ffffff', '#cfdadc', false), { width: 256, advance: 12, lineHeight: 18 });
 writeFont(fonts, 'big', buildFont(6, '#ffe79c', '#ee6a14', true), { width: 512, advance: 34, lineHeight: 50 });
+writeFont(fonts, 'chrome', buildFont(6, '#ffffff', '#5f727b', true, '#8a1408'), { width: 512, advance: 34, lineHeight: 50 });

@@ -10,7 +10,7 @@ import { services } from '../services';
 import { TICK_RATE } from '../sim/constants';
 import { FixedStepper } from '../sim/stepper';
 import type { PlayerInput } from '../sim/types';
-import { World } from '../sim/world';
+import { World, type Mode } from '../sim/world';
 import type { HudScene } from './hud-scene';
 
 const END_DELAY_SECONDS = 3;
@@ -20,6 +20,7 @@ const CONTINUE_GUARD_TICKS = 45;
 export interface GameResult {
   cleared: boolean;
   score: number;
+  mode: Mode;
   players: number;
   bonus: World['bonus'];
   /** False once debug commands were used, which keeps the run off the score table. */
@@ -46,10 +47,10 @@ export class GameScene extends Phaser.Scene {
     super('game');
   }
 
-  create(data: { device: Device }): void {
+  create(data: { device: Device; mode?: Mode }): void {
     const { audio, input } = services;
     this.devices = [data.device ?? 'keyboard'];
-    this.world = new World(saltMine, 1, (Math.random() * 2 ** 31) | 0);
+    this.world = new World(saltMine, 1, (Math.random() * 2 ** 31) | 0, data.mode);
     this.view = new WorldView(this, this.world);
     this.stepper = new FixedStepper();
     this.sound_ = new GameAudio(audio);
@@ -178,7 +179,7 @@ export class GameScene extends Phaser.Scene {
   private finish(): void {
     const { world } = this;
     const result: GameResult = {
-      cleared: world.status === 'cleared', score: world.score.value, players: world.players.length,
+      cleared: world.status === 'cleared', score: world.score.value, mode: world.metal ? 'metal' : 'normal', players: world.players.length,
       bonus: world.bonus, ranked: !this.debug.used,
     };
     this.scene.start('result', result);

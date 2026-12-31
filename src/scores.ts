@@ -1,4 +1,5 @@
 import { readStorage, writeStorage } from './settings';
+import type { Mode } from './sim/world';
 
 export interface ScoreEntry {
   name: string;
@@ -7,7 +8,7 @@ export interface ScoreEntry {
 }
 
 export const MAX_SCORES = 10;
-const KEY = 'hb.scores';
+const KEY = { normal: 'hb.scores', metal: 'hb.scores.metal' };
 const STARTERS: ScoreEntry[] = [60000, 45000, 32000, 22000, 14000].map((score, i) => ({
   name: ['HVY', 'BRK', 'SLT', 'DRP', 'ORE'][i]!, score, players: 1,
 }));
@@ -43,5 +44,6 @@ export function parseScores(text: string | null): ScoreEntry[] {
   }
 }
 
-export const loadScores = (): ScoreEntry[] => parseScores(readStorage(KEY));
-export const saveScores = (table: ScoreEntry[]): void => writeStorage(KEY, JSON.stringify(table));
+/** Metal runs score on their own table. */
+export const loadScores = (mode: Mode): ScoreEntry[] => parseScores(readStorage(KEY[mode]));
+export const saveScores = (table: ScoreEntry[], mode: Mode): void => writeStorage(KEY[mode], JSON.stringify(table));

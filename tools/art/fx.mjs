@@ -19,7 +19,7 @@ function mask(w, h, alpha) {
 }
 
 /** A comic-book impact star: jagged, offset ink shadow, bright rim, dotted center. */
-function comicBurst(w, h, spikes, seed) {
+function comicBurst(w, h, spikes, seed, [edge, rim, center, dot] = ['#ee6a14', '#fff6d0', '#125260', '#1f7f88']) {
   // Spikes vary in length and spacing so it looks cut by hand.
   const points = Array.from({ length: spikes * 2 }, (_, i) => {
     const a = ((i + (rand(i, seed) - 0.5) * 0.5) / (spikes * 2)) * Math.PI * 2;
@@ -46,8 +46,8 @@ function comicBurst(w, h, spikes, seed) {
     const [cx, cy] = [((x + (row & 1) * 5) % 10 + 10) % 10 - 5, ((y % 5) + 5) % 5 - 2.5];
     return Math.hypot(cx, cy) < Math.hypot(x / (w / 2), y / (h / 2)) * 3.4 - 0.4;
   };
-  return new Sprite(w, h).paint(star(0, 4, 5), INK).paint(star(0), '#ee6a14').paint(star(6), '#fff6d0')
-    .paint(core, '#125260').paint(dots, '#1f7f88').outline(INK);
+  return new Sprite(w, h).paint(star(0, 4, 5), INK).paint(star(0), edge).paint(star(6), rim)
+    .paint(core, center).paint(dots, dot).outline(INK);
 }
 
 export function buildFx() {
@@ -127,6 +127,18 @@ export function buildFx() {
   fx.warn = mask(48, 32, (x, y) => { const d = Math.hypot(x / 22, y / 14); return d < 1 && d > 0.84 ? 1 : d < 1 ? 0.25 : 0; });
   fx.burst_0 = comicBurst(372, 128, 17, 3);
   fx.burst_1 = comicBurst(492, 172, 21, 8);
+  const hot = ['#8a1408', '#ffa63d', '#1a0b0a', '#6e1a0c'];
+  fx.burst_metal_0 = comicBurst(372, 128, 17, 3, hot);
+  fx.burst_metal_1 = comicBurst(432, 164, 21, 8, hot);
+  // A figure eight: distance to a lemniscate, near enough at this size.
+  fx.infinity = new Sprite(44, 22).paint((x, y) => {
+    for (let i = 0; i < 90; i++) {
+      const a = (i / 90) * Math.PI * 2;
+      const k = 1 + Math.sin(a) ** 2;
+      if (Math.hypot(x - (19 * Math.cos(a)) / k, y - (24 * Math.sin(a) * Math.cos(a)) / k) < 2.2) return true;
+    }
+    return false;
+  }, '#ffa63d').outline(INK);
   fx.white = new Sprite(8, 8).paint(() => true, '#ffffff');
   return fx;
 }
@@ -156,7 +168,7 @@ const GLYPHS = {
 };
 
 /** Builds a font as glyph sprites. Colors fade from top to bottom. */
-export function buildFont(scale, top, bottom, bevel) {
+export function buildFont(scale, top, bottom, bevel, edge = '#6e2a0c') {
   const [w, h] = [5 * scale, 7 * scale];
   const glyphs = {};
   for (const [char, bits] of Object.entries(GLYPHS)) {
@@ -188,8 +200,8 @@ export function buildFont(scale, top, bottom, bevel) {
     if (bevel) {
       // A solid drop edge gives the letters weight.
       const drop = new Sprite(s.w, s.h);
-      for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.alpha(x, y)) for (const d of [1, 2]) drop.set(x, y + d, hex('#6e2a0c'));
-      for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (!s.alpha(x, y) && drop.alpha(x, y)) s.set(x, y, hex('#6e2a0c'));
+      for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.alpha(x, y)) for (const d of [1, 2]) drop.set(x, y + d, hex(edge));
+      for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (!s.alpha(x, y) && drop.alpha(x, y)) s.set(x, y, hex(edge));
     }
     glyphs[char] = s.outline(INK);
   }

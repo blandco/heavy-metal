@@ -39,6 +39,8 @@ export class InputHub {
   private readonly rotate = new RotateRepeat();
   private readonly menu: MenuEvent[] = [];
   private readonly padHeld = new Map<string, number>();
+  /** Letters typed on the title screen, or null elsewhere. */
+  private typed: string | null = null;
   private mouse: { x: number; y: number } | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -64,6 +66,24 @@ export class InputHub {
   nextMenu(): MenuEvent | undefined {
     this.pollPads();
     return this.menu.shift();
+  }
+
+  /** The title screen listens for a typed word. While it does, M is only a letter. */
+  listenForWords(on: boolean): void {
+    this.typed = on ? '' : null;
+  }
+
+  /** True once, after the word was typed. */
+  takeWord(word: string): boolean {
+    if (!this.typed?.endsWith(word)) return false;
+    this.typed = '';
+    return true;
+  }
+
+  /** Throwing the horns: both triggers held. */
+  horns(device: Device): boolean {
+    const pad = device === 'keyboard' ? null : getPad(device);
+    return Boolean(pad && [6, 7].every((b) => (pad.buttons[b]?.value ?? 0) > TRIGGER_THRESHOLD));
   }
 
   isConnected(device: Device): boolean {
@@ -153,7 +173,9 @@ export class InputHub {
     if (action && (!e.repeat || e.code.startsWith('Arrow'))) this.menu.push({ action, device: 'keyboard' });
     if (e.repeat) return;
     if (GAME_KEYS.has(e.code)) this.press(e.code);
-    if (e.code === 'KeyM') {
+    if (this.typed !== null) {
+      if (/^[a-z]$/i.test(e.key)) this.typed = (this.typed + e.key.toUpperCase()).slice(-12);
+    } else if (e.code === 'KeyM') {
       settings.mouseAim = !settings.mouseAim;
       saveSettings();
     }

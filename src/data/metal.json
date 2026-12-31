@@ -1,0 +1,8 @@
+{
+  "lives": 1,
+  "continues": 0,
+  "bossHpScale": 14,
+  "enemyBulletSpeedScale": 1.35,
+  "echoRows": [1, 2, 4],
+  "challengeArmor": 1
+}
