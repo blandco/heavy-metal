@@ -33,9 +33,9 @@ export class Score {
     this.chainTicksLeft = 0;
   }
 
-  /** Continuing wipes the score; the last digit counts continues, arcade style. */
-  resetForContinue(continuesUsed: number): void {
-    this.value = continuesUsed;
+  /** Every continue, solo or co-op, costs the team the same share of its score. */
+  payForContinue(): void {
+    this.value = Math.floor((this.value * data.continueScoreScale) / 10) * 10;
     this.breakChain();
   }
 }

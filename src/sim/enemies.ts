@@ -55,7 +55,7 @@ function stepWalker(e: Enemy, world: World): void {
   const dy = target.y - e.y;
   if (e.state === 'walk') {
     // Each walker drifts a little to one side, so groups spread out.
-    const side = e.id % 2 ? 0.55 : -0.55;
+    const side = data.walker.sideDrift * (e.id % 2 ? 1 : -1);
     const angle = Math.atan2(dy, dx) + side * Math.min(1, Math.hypot(dx, dy) / 160);
     const speed = data.walker.speed * TICK_SECONDS;
     e.x += Math.cos(angle) * speed;
@@ -84,7 +84,7 @@ function separate(e: Enemy, world: World): void {
     const dx = e.x - o.x;
     const dy = e.y - o.y;
     const d = Math.hypot(dx, dy);
-    if (d > 0 && d < 30) {
+    if (d > 0 && d < data.walker.spacing) {
       e.x += (dx / d) * 0.6;
       e.y += (dy / d) * 0.6;
     }

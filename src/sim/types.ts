@@ -122,6 +122,7 @@ export type SimEvent =
   | { type: 'playerHurt'; x: number; y: number; player: number }
   | { type: 'playerDied'; x: number; y: number; player: number }
   | { type: 'playerSpawned'; x: number; y: number; player: number }
+  | { type: 'partnerPulled'; player: number }
   | { type: 'splash'; x: number; y: number; big: boolean }
   | { type: 'pickup'; x: number; y: number; kind: PickupKind }
   | { type: 'moduleCollected'; x: number; y: number; module: ModuleId }

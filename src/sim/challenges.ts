@@ -114,7 +114,8 @@ export class Challenges {
       won = !this.stepCart(world);
     }
 
-    if (won) this.finish(pad, true, world);
+    // A hit on the same tick as the last kill still breaks "unhurt".
+    if (won && !(pad.kind === 'nest' && lost)) this.finish(pad, true, world);
     else if (lost) this.finish(pad, false, world);
   }
 
@@ -151,8 +152,8 @@ export class Challenges {
   private stepFlood(pad: Pad, world: World): void {
     const cfg = data.flood;
     const ring = this.ring!;
-    ring.x = pad.x + Math.sin(this.elapsed / 70) * 70;
-    ring.y = pad.y + Math.sin(this.elapsed / 50) * 24;
+    ring.x = pad.x + Math.sin(this.elapsed / 70) * cfg.drift[0]!;
+    ring.y = pad.y + Math.sin(this.elapsed / 50) * cfg.drift[1]!;
     const inside = world.players.some(
       (p) => p.state === 'active' && Math.hypot(p.x - ring.x, p.y - ring.y) < ring.radius);
     this.grace = inside ? Math.min(cfg.graceTicks, this.grace + 0.5) : this.grace - 1;

@@ -3,6 +3,8 @@
   "dropTicks": 600,
   "breakerTicks": 1200,
   "blastDamage": 200,
+  "blastTileRadius": 150,
+  "expiryGraceTicks": 90,
   "bossDamageCapFraction": 0.4,
   "perks": {
     "coil": { "label": "Fire rate up", "fireIntervalScale": 0.8 },

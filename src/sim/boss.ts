@@ -6,6 +6,8 @@ import type { Moving } from './types';
 import type { World } from './world';
 
 const cfg = data.boss;
+const MIN_X = 80;
+const MAX_X = 560;
 export const BOSS_NAME = cfg.name;
 export const BOSS_HALF_WIDTH = cfg.halfWidth;
 export const BOSS_HALF_HEIGHT = cfg.halfHeight;
@@ -27,14 +29,20 @@ export class Boss implements Moving {
   flash = 0;
   private sweepPhase = 0;
   private chargesLeft = 0;
+  private side: -1 | 1 = 1;
   private nextAttack: 'sweep' | 'charge' = 'sweep';
 
   get enraged(): boolean {
-    return this.hp < this.maxHp / 2;
+    return this.hp < this.maxHp * cfg.enrageFraction;
   }
 
   get fighting(): boolean {
     return this.state !== 'intro' && this.state !== 'defeated' && this.state !== 'gone';
+  }
+
+  /** Beaten: nothing in the arena can hurt anyone from here on. */
+  get beaten(): boolean {
+    return this.state === 'defeated' || this.state === 'gone';
   }
 
   overlaps(x: number, y: number, radius: number): boolean {
@@ -47,7 +55,8 @@ export class Boss implements Moving {
   hit(amount: number, fromBreaker: boolean, world: World): number {
     if (!this.fighting) return 0;
     let landed = amount;
-    if (fromBreaker && world.breaker) {
+    if (fromBreaker) {
+      if (!world.breaker) return 0;
       const cap = this.maxHp * modules.bossDamageCapFraction;
       landed = breakerBossDamage(this.hp, amount, world.breaker.bossDamage, cap);
       world.breaker.bossDamage += landed;
@@ -57,7 +66,7 @@ export class Boss implements Moving {
     if (killed) {
       this.setState('defeated', cfg.defeatTicks);
       world.score.kill(cfg.points);
-      world.clearEnemyBullets(true);
+      world.clearArena();
       world.events.push({ type: 'bossDefeated', x: this.x, y: this.y });
     }
     return dealt;
@@ -82,9 +91,11 @@ export class Boss implements Moving {
         break;
       case 'track': {
         const target = world.nearestPlayer(this.x, this.y);
-        if (target) this.x += Math.max(-3, Math.min(3, (target.x - this.x) * 0.08));
-        this.clampX();
-        if (this.timer <= 0) {
+        const reach = target ? Math.max(MIN_X, Math.min(MAX_X, target.x)) - this.x : 0;
+        this.x += Math.max(-cfg.charge.trackSpeed, Math.min(cfg.charge.trackSpeed, reach * 0.1));
+        // Keep lining up until it is over someone, so no corner is out of reach.
+        const aligned = Math.abs(reach) < 14 || this.timer <= cfg.charge.trackTicks - cfg.charge.trackMaxTicks;
+        if (this.timer <= 0 && aligned) {
           this.setState('lock', cfg.charge.lockTicks);
           world.events.push({ type: 'bossCharge', x: this.x, y: this.y });
         }
@@ -130,6 +141,7 @@ export class Boss implements Moving {
     if (this.nextAttack === 'sweep') {
       this.nextAttack = 'charge';
       this.sweepPhase = 0;
+      this.side = this.side === 1 ? -1 : 1;
       this.setState('sweep', cfg.sweep.ticks);
     } else {
       this.nextAttack = 'sweep';
@@ -142,24 +154,26 @@ export class Boss implements Moving {
     const s = cfg.sweep;
     this.sweepPhase++;
     // Drift side to side, always starting from wherever the boss is.
-    const goal = 320 + Math.sin(this.sweepPhase / 48) * 150;
+    const goal = 320 + this.side * Math.sin(this.sweepPhase / 48) * s.driftRange;
     this.x += (goal - this.x) * 0.05;
-    this.clampX();
+    this.x = Math.max(MIN_X, Math.min(MAX_X, this.x));
     const interval = this.enraged ? s.enragedIntervalTicks : s.intervalTicks;
     if (this.sweepPhase > 20 && this.sweepPhase % interval === 0) {
       const speed = this.enraged ? s.enragedBulletSpeed : s.bulletSpeed;
-      const swing = Math.sin(this.sweepPhase / 34) * 0.95;
+      const swing = Math.sin(this.sweepPhase / 34) * s.swing;
       for (let arm = 0; arm < s.arms; arm++) {
-        const angle = Math.PI / 2 + swing + (arm - (s.arms - 1) / 2) * 0.62;
+        const angle = Math.PI / 2 + swing + (arm - (s.arms - 1) / 2) * s.armSpread;
         world.shootEnemyBullet(this.x + Math.cos(angle) * 40, this.y + 26 + Math.sin(angle) * 12, angle, speed);
       }
       world.events.push({ type: 'enemyShot', x: this.x, y: this.y + 30 });
     }
+    // The arms only cover the floor below; one aimed shot reaches anyone hiding beside it.
+    const target = world.nearestPlayer(this.x, this.y);
+    if (target && this.sweepPhase % s.aimedShotTicks === 0) {
+      const angle = Math.atan2(target.y - this.y, target.x - this.x);
+      world.shootEnemyBullet(this.x + Math.cos(angle) * 48, this.y + Math.sin(angle) * 36, angle, s.bulletSpeed);
+    }
     if (this.timer <= 0) this.setState('rest', cfg.restTicks);
-  }
-
-  private clampX(): void {
-    this.x = Math.max(96, Math.min(544, this.x));
   }
 
   private setState(state: BossState, timer: number): void {

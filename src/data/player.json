@@ -7,12 +7,14 @@
   "muzzleForward": 22,
   "muzzleSide": 6,
   "lives": 3,
-  "armor": 3,
+  "armor": 4,
   "hurtInvulnerableTicks": 75,
   "respawnTicks": 80,
   "respawnInvulnerableTicks": 150,
   "chargeStock": 3,
   "chargeMax": 6,
+  "chargesPerPickup": 2,
+  "partnerPullTicks": 240,
   "continues": 3,
   "continueTicks": 600
 }

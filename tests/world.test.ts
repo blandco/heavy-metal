@@ -158,7 +158,7 @@ describe('dying and continuing', () => {
     w.score.value = 5000;
     expect(w.continueGame()).toBe(true);
     expect(w.status).toBe('playing');
-    expect(w.score.value).toBe(1);
+    expect(w.score.value).toBe(2500);
     expect(w.players[0]!.lives).toBe(playerData.lives);
 
     w.players[0]!.lives = 1;
@@ -193,4 +193,32 @@ it('co-op: the camera never pushes the rear player off screen', () => {
   const rear = w.players[1]!;
   expect(rear.y).toBeLessThanOrEqual(w.camY + VIEW_H - playerData.radius);
   expect(w.players[0]!.y).toBeGreaterThanOrEqual(w.camY + playerData.radius);
+});
+
+it('co-op: a partner who blocks the way is pulled along', () => {
+  const w = new World(roomData(), 2);
+  w.godMode = true;
+  run(w, 900, { moveY: -1 }, {});
+  expect(eventsOf(w, 'partnerPulled').length).toBeGreaterThan(0);
+  expect(w.camY).toBeLessThan(w.level.height - VIEW_H - 200);
+});
+
+it('new players start protected', () => {
+  const w = room();
+  const p = w.players[0]!;
+  w.shootEnemyBullet(p.x, p.y, 0, 1);
+  run(w, 10);
+  expect(p.hits).toBe(0);
+});
+
+it('a dropped module stays in view when the camera moves on', () => {
+  const w = room();
+  const p = w.players[0]!;
+  w.dropPickup('coil', 80, w.camY + VIEW_H - 40, 600);
+  run(w, 300, { moveY: -1 });
+  p.x = 500;
+  expect(w.pickups.count).toBe(1);
+  expect(w.pickups.items[0]!.y).toBeLessThan(w.camY + VIEW_H);
+  run(w, 310);
+  expect(eventsOf(w, 'moduleExpired')).toHaveLength(1);
 });

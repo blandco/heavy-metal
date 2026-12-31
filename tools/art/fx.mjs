@@ -48,7 +48,7 @@ export function buildFx() {
     const blobs = Array.from({ length: 11 }, (_, i) => {
       const a = rand(i, 1) * Math.PI * 2;
       const r = rand(i, 2) * 17 * (0.5 + t * 0.9);
-      return [Math.cos(a) * r, Math.sin(a) * r - t * 5, (7 + rand(i, 3) * 9) * Math.sin(Math.min(1, t * 1.25 + 0.28) * Math.PI) ** 0.7];
+      return [Math.cos(a) * r, Math.sin(a) * r - t * 5, (7 + rand(i, 3) * 9) * Math.sin((t * 0.62 + 0.28) * Math.PI) ** 0.7];
     });
     const layer = (scale, color, dy = 0) => blobs.forEach(([x, y, r]) => r * scale > 0.8 && s.paint(circle(x, y + dy, r * scale), color));
     layer(1.12, t > 0.5 ? '#3a1a10' : '#b84a0c');

@@ -45,6 +45,23 @@ describe('challenges', () => {
     expect(eventsOf(w, 'challengeFailed')).toHaveLength(1);
   });
 
+  it('nest: a hit on the winning tick still fails', () => {
+    const w = onPad('2');
+    run(w, 150);
+    killChallengeEnemies(w);
+    w.players[0]!.hits++;
+    run(w, 1);
+    expect(eventsOf(w, 'challengeFailed')).toHaveLength(1);
+    expect(eventsOf(w, 'challengeWon')).toHaveLength(0);
+  });
+
+  it('winning pays points', () => {
+    const w = onPad('1');
+    killChallengeEnemies(w);
+    run(w, 1);
+    expect(w.score.value).toBe(w.challengePoints);
+  });
+
   it('nest: clearing every walker wins the lens', () => {
     const w = onPad('2');
     w.godMode = true;
@@ -106,7 +123,7 @@ describe('enemies', () => {
     const e = w.spawnEnemy('turret', 200, w.camY + 60, false)!;
     run(w, 200);
     expect([e.x, e.y]).toEqual([200, w.camY + 60]);
-    expect(eventsOf(w, 'enemyShot').length % enemyData.turret.burst).toBe(0);
+    expect(eventsOf(w, 'enemyShot')).toHaveLength(enemyData.turret.burst);
   });
 
   it('burrowed drills ignore bullets but not depth charges, and warn before erupting', () => {
@@ -122,6 +139,21 @@ describe('enemies', () => {
       if (eventsOf(w, 'drillErupt').length) erupted = i;
     }
     expect(erupted - warned).toBe(enemyData.drill.warnTicks);
+  });
+
+  it('depth charges reach a burrowed drill', () => {
+    const w = room();
+    w.godMode = true;
+    const p = w.players[0]!;
+    const e = w.spawnEnemy('drill', p.x, p.y - 100, false)!;
+    e.timer = 9999;
+    run(w, 1, { aim: 6, secondary: true });
+    for (let i = 0; i < 40; i++) {
+      e.x = p.x;
+      e.y = p.y - 100;
+      run(w, 1);
+    }
+    expect(e.hp).toBeLessThan(e.maxHp);
   });
 });
 
@@ -149,5 +181,39 @@ describe('boss', () => {
     run(w, enemyData.boss.defeatTicks);
     expect(w.status).toBe('cleared');
     expect(w.bonus!.total).toBeGreaterThan(0);
+  });
+
+  it('cannot be overturned: machines die with the boss and nobody can be hurt or join', () => {
+    const w = room();
+    w.skipToBoss();
+    w.godMode = true;
+    run(w, enemyData.boss.introTicks + 2);
+    w.godMode = false;
+    const p = w.players[0]!;
+    Object.assign(p, { lives: 1, armor: 1, invulnerable: 0 });
+    w.continuesLeft = 0;
+    w.spawnEnemy('walker', p.x + 20, p.y, false);
+    w.boss!.hit(99999, false, w);
+    expect(w.enemies.count).toBe(0);
+    expect(w.addPlayer()).toBeNull();
+    for (let i = 0; i < enemyData.boss.defeatTicks; i++) {
+      p.invulnerable = 0;
+      w.shootEnemyBullet(p.x, p.y, 0, 1);
+      run(w, 1);
+    }
+    expect(w.status).toBe('cleared');
+  });
+
+  it('has no safe corner', () => {
+    for (const spot of [{ x: 590, y: 60 }, { x: 50, y: 60 }, { x: 590, y: 330 }, { x: 50, y: 330 }, { x: 320, y: 330 }]) {
+      const w = room();
+      w.skipToBoss();
+      const p = w.players[0]!;
+      for (let i = 0; i < 60 * 30 && p.hits === 0; i++) {
+        Object.assign(p, spot);
+        run(w, 1);
+      }
+      expect(p.hits, JSON.stringify(spot)).toBeGreaterThan(0);
+    }
   });
 });

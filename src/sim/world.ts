@@ -2,6 +2,7 @@ import challengeData from '../data/challenges.json';
 import enemyData from '../data/enemies.json';
 import modulesData from '../data/modules.json';
 import playerData from '../data/player.json';
+import scenery from '../data/scenery.json';
 import scoring from '../data/scoring.json';
 import weapons from '../data/weapons.json';
 import { Boss } from './boss';
@@ -80,7 +81,7 @@ export class World {
 
   private readonly rng: () => number;
   private nextEnemyId = 1;
-  private continuesUsed = 0;
+  private blockedTicks = 0;
   private readonly secondaryHeld: boolean[] = [];
   private readonly spawns: { kind: EnemyKind; x: number; y: number }[] = [];
   private readonly waves: LevelData['waves'];
@@ -110,7 +111,7 @@ export class World {
   // ---- Players -------------------------------------------------------------
 
   addPlayer(): Player | null {
-    if (this.players.length >= 2) return null;
+    if (this.players.length >= 2 || this.status !== 'playing' || this.boss?.beaten) return null;
     const id = this.players.length;
     const p: Player = {
       ...point(), id, state: 'active', vx: 0, vy: 0, aim: 6, cooldown: 0, weapon: 'rivetGun',
@@ -136,8 +137,7 @@ export class World {
   continueGame(): boolean {
     if (this.status !== 'continue') return false;
     this.continuesLeft--;
-    this.continuesUsed++;
-    this.score.resetForContinue(this.continuesUsed);
+    this.score.payForContinue();
     this.status = 'playing';
     for (const p of this.players) this.revive(p);
     this.events.push({ type: 'continued' });
@@ -147,10 +147,11 @@ export class World {
   /** Co-op: an out player spends a shared continue while their partner fights on. */
   rejoin(id: number): boolean {
     const p = this.players[id];
-    if (this.status !== 'playing' || p?.state !== 'out' || this.continuesLeft <= 0) return false;
+    if (this.status !== 'playing' || this.boss?.beaten || p?.state !== 'out' || this.continuesLeft <= 0) return false;
     this.continuesLeft--;
-    this.continuesUsed++;
+    this.score.payForContinue();
     this.revive(p);
+    this.events.push({ type: 'continued' });
     return true;
   }
 
@@ -226,8 +227,7 @@ export class World {
     this.tick++;
     this.score.tick();
     if (this.breaker && --this.breaker.ticksLeft <= 0) {
-      this.breaker = null;
-      this.events.push({ type: 'breakerEnded' });
+      this.endBreaker(this.breaker);
     }
     this.players.forEach((p, i) => this.stepPlayer(p, inputs[i] ?? IDLE_INPUT));
     this.stepCamera();
@@ -236,6 +236,8 @@ export class World {
     this.stepCharges();
     for (let i = this.enemies.count - 1; i >= 0; i--) this.stepEnemyAt(i);
     this.boss?.step(this);
+    // Clearing the level ends the tick, so nothing can overturn the win.
+    if (this.status !== 'playing') return;
     this.stepEnemyBullets();
     this.touchPlayers();
     this.challenges.step(this);
@@ -274,8 +276,25 @@ export class World {
     const rear = Math.max(...active.map((p) => p.y));
     // The leader pulls the view up, but never far enough to push a partner off it.
     const target = Math.max(0, lead - LEAD_OFFSET, rear - (VIEW_H - REAR_MARGIN));
+    this.pullStragglers(active, lead, rear);
     if (target < this.camY) this.camY = Math.max(target, this.camY - CAMERA_MAX_STEP);
-    if (this.camY <= 0) this.summonBoss();
+    // A few pixels short is close enough to open the arena.
+    if (this.camY < 8) this.summonBoss();
+  }
+
+  /** Co-op: if one player holds the view back for too long, bring them to their partner. */
+  private pullStragglers(active: Player[], lead: number, rear: number): void {
+    const blocked = active.length > 1 && lead - this.camY < 60 && rear - this.camY > VIEW_H - 60;
+    this.blockedTicks = blocked ? this.blockedTicks + 1 : 0;
+    if (this.blockedTicks < playerData.partnerPullTicks) return;
+    this.blockedTicks = 0;
+    const straggler = active.find((p) => p.y === rear)!;
+    const leader = active.find((p) => p !== straggler)!;
+    const spot = this.freeSpotNear(leader.x + (leader.x > VIEW_W / 2 ? -48 : 48), leader.y + 24);
+    straggler.x = straggler.prevX = spot.x;
+    straggler.y = straggler.prevY = spot.y;
+    straggler.invulnerable = Math.max(straggler.invulnerable, playerData.hurtInvulnerableTicks);
+    this.events.push({ type: 'partnerPulled', player: straggler.id }, { type: 'playerSpawned', x: spot.x, y: spot.y, player: straggler.id });
   }
 
   private summonBoss(): void {
@@ -316,7 +335,7 @@ export class World {
   // ---- Player actions ------------------------------------------------------
 
   isShielded(p: Player): boolean {
-    return this.godMode || this.breaker?.owner === p.id;
+    return this.godMode || this.breaker?.owner === p.id || Boolean(this.boss?.beaten);
   }
 
   private stepPlayer(p: Player, input: PlayerInput): void {
@@ -536,9 +555,10 @@ export class World {
     this.score.add(scoring.tilePoints);
     this.events.push({ type: 'tileBroken', x, y, tile: result });
     if (result === 'k') {
+      const { charges, armor } = scenery.crateDrops;
       const roll = this.rng();
-      if (roll < 0.28) this.dropPickup('charges', x, y);
-      else if (roll < 0.42) this.dropPickup('armor', x, y);
+      if (roll < charges) this.dropPickup('charges', x, y);
+      else if (roll < charges + armor) this.dropPickup('armor', x, y);
     }
   }
 
@@ -556,6 +576,16 @@ export class World {
     for (let i = 0; i < count; i++) {
       const a = offset + (i / count) * Math.PI * 2;
       this.shootEnemyBullet(x + Math.cos(a) * distance, y + Math.sin(a) * distance, a, speed);
+    }
+  }
+
+  /** The boss is down: every other machine goes with it. */
+  clearArena(): void {
+    this.clearEnemyBullets(true);
+    for (let i = this.enemies.count - 1; i >= 0; i--) {
+      const e = this.enemies.items[i]!;
+      this.events.push({ type: 'enemyKilled', x: e.x, y: e.y, kind: e.kind, points: 0 });
+      this.enemies.release(i);
     }
   }
 
@@ -662,7 +692,8 @@ export class World {
 
   finishLevel(): void {
     this.status = 'cleared';
-    const lives = this.players.reduce((n, p) => n + Math.max(0, p.lives), 0);
+    // The best survivor counts, so a late second player adds no free points.
+    const lives = Math.max(0, ...this.players.map((p) => p.lives));
     this.bonus = clearBonus(lives, this.tick / TICK_RATE);
     this.score.add(this.bonus.total);
     this.events.push({ type: 'levelCleared' });
@@ -690,6 +721,8 @@ export class World {
     for (let i = this.pickups.count - 1; i >= 0; i--) {
       const item = this.pickups.items[i]!;
       item.age++;
+      // Modules stay reachable: the view carries them along instead of leaving them behind.
+      if (isModule(item.kind) && item.y > this.camY + VIEW_H - 24) Object.assign(item, this.freeSpotNear(item.x, this.camY + VIEW_H - 40));
       const player = this.nearestPlayer(item.x, item.y);
       if (item.homing && player && item.age > 30) {
         const d = Math.hypot(player.x - item.x, player.y - item.y);
@@ -719,7 +752,7 @@ export class World {
     }
     if (kind === 'charges') {
       if (p.charges >= playerData.chargeMax) return false;
-      p.charges = Math.min(playerData.chargeMax, p.charges + 2);
+      p.charges = Math.min(playerData.chargeMax, p.charges + playerData.chargesPerPickup);
     } else if (kind === 'armor') {
       if (p.armor >= playerData.armor) return false;
       p.armor++;
@@ -744,6 +777,18 @@ export class World {
     if (p) for (const id of MODULE_IDS) this.collectModule(id, playerId, p.x, p.y);
   }
 
+  private endBreaker(breaker: Breaker): void {
+    this.breaker = null;
+    // Shots still in the air would otherwise escape the boss damage cap.
+    for (let i = this.bullets.count - 1; i >= 0; i--) {
+      if (this.bullets.items[i]!.kind === 'heavyBreaker') this.bullets.release(i);
+    }
+    // The wielder is often among machines when it runs out.
+    const owner = this.players[breaker.owner]!;
+    owner.invulnerable = Math.max(owner.invulnerable, modulesData.expiryGraceTicks);
+    this.events.push({ type: 'breakerEnded' });
+  }
+
   private endSequence(): void {
     const owner = this.players[this.sequence!.owner]!;
     this.sequence = null;
@@ -751,9 +796,9 @@ export class World {
     for (let i = this.pickups.count - 1; i >= 0; i--) {
       if (isModule(this.pickups.items[i]!.kind)) this.pickups.release(i);
     }
-    this.breaker = { owner: owner.id, ticksLeft: modulesData.breakerTicks, bossDamage: 0 };
+    this.breaker = { owner: owner.id, ticksLeft: modulesData.breakerTicks, bossDamage: this.breaker?.bossDamage ?? 0 };
     this.clearEnemyBullets(true);
-    this.damageTilesNear(owner.x, owner.y, 150, modulesData.blastDamage);
+    this.damageTilesNear(owner.x, owner.y, modulesData.blastTileRadius, modulesData.blastDamage);
     for (let i = this.enemies.count - 1; i >= 0; i--) {
       const e = this.enemies.items[i]!;
       if (this.inView(e.x, e.y, 0)) this.hurtEnemy(i, modulesData.blastDamage);

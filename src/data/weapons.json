@@ -5,7 +5,7 @@
     "bulletSpeed": 430,
     "bulletRadius": 4,
     "damage": 10,
-    "range": 460,
+    "range": 260,
     "spreadDegrees": 1.5,
     "angles": [0],
     "pierce": false

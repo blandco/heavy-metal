@@ -1,3 +1,5 @@
+import scenery from '../data/scenery.json';
+
 export const TILE = 32;
 
 export type ChallengeKind = 'shatter' | 'nest' | 'flood' | 'cart';
@@ -23,10 +25,7 @@ const TILES: Record<string, { solid: boolean; hp: number | null; heavy?: boolean
   '~': { solid: false, hp: null },
   ',': { solid: false, hp: null },
   '#': { solid: true, hp: null },
-  '%': { solid: true, hp: 70, heavy: true },
-  c: { solid: true, hp: 30 },
-  k: { solid: true, hp: 20 },
-  p: { solid: true, hp: 60 },
+  ...Object.fromEntries(Object.entries(scenery.tiles).map(([char, t]) => [char, { solid: true, ...t }])),
 };
 
 /** Letters that place something on an ordinary floor tile. */

@@ -1,0 +1,9 @@
+{
+  "tiles": {
+    "%": { "name": "cracked wall", "hp": 70, "heavy": true },
+    "c": { "name": "crystal", "hp": 30 },
+    "k": { "name": "crate", "hp": 20 },
+    "p": { "name": "pillar", "hp": 60 }
+  },
+  "crateDrops": { "charges": 0.28, "armor": 0.18 }
+}

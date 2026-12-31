@@ -6,6 +6,7 @@
   "tilePoints": 10,
   "bulletPoints": 10,
   "pickupPoints": 100,
+  "continueScoreScale": 0.5,
   "clearPoints": 5000,
   "lifePoints": 2000,
   "parSeconds": 210,

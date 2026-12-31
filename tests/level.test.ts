@@ -82,13 +82,12 @@ function bot(w: World, cache: Map<string, Int32Array>): PlayerInput {
   return m > 3 ? { ...input, moveX: mx / m, moveY: my / m } : input;
 }
 
-it('a bot can win HEAVY BREAKER within 90 seconds and finish the level in about 3 minutes', () => {
+it('a bot can win HEAVY BREAKER within 90 seconds and finish the level', () => {
   const w = new World(SALT_MINE);
   // Damage is off: this checks pacing and that nothing can get stuck, not difficulty.
   w.godMode = true;
   const cache = new Map<string, Int32Array>();
   let firstBreaker = 0;
-  let bossAt = 0;
   let breakers = 0;
   let realTicks = 0;
   while (w.status === 'playing' && realTicks < 60 * 420) {
@@ -100,12 +99,12 @@ it('a bot can win HEAVY BREAKER within 90 seconds and finish the level in about 
         breakers++;
         firstBreaker ||= realTicks / 60;
       }
-      if (e.type === 'bossArrived') bossAt = realTicks / 60;
     }
   }
-  console.log({ firstBreaker, breakers, bossAt, end: realTicks / 60, score: w.score.value });
   expect(w.status).toBe('cleared');
   expect(firstBreaker).toBeGreaterThan(0);
   expect(firstBreaker).toBeLessThan(90);
-  expect(realTicks / 60).toBeLessThan(270);
+  // It never misses or hesitates, so people take roughly half as long again.
+  expect(realTicks / 60).toBeGreaterThan(90);
+  expect(realTicks / 60).toBeLessThan(180);
 });
