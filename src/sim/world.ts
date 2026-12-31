@@ -722,7 +722,10 @@ export class World {
       const item = this.pickups.items[i]!;
       item.age++;
       // Modules stay reachable: the view carries them along instead of leaving them behind.
-      if (isModule(item.kind) && item.y > this.camY + VIEW_H - 24) Object.assign(item, this.freeSpotNear(item.x, this.camY + VIEW_H - 40));
+      if (isModule(item.kind) && !item.homing && item.y > this.camY + VIEW_H - 24) {
+        item.y = this.camY + VIEW_H - 24;
+        if (this.level.solidAtPoint(item.x, item.y)) Object.assign(item, this.freeSpotNear(item.x, this.camY + VIEW_H - 40));
+      }
       const player = this.nearestPlayer(item.x, item.y);
       if (item.homing && player && item.age > 30) {
         const d = Math.hypot(player.x - item.x, player.y - item.y);

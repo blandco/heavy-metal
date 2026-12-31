@@ -222,3 +222,14 @@ it('a dropped module stays in view when the camera moves on', () => {
   run(w, 310);
   expect(eventsOf(w, 'moduleExpired')).toHaveLength(1);
 });
+
+it('a won module reaches a player in the bottom corner', () => {
+  const w = room();
+  const p = w.players[0]!;
+  run(w, 60, { moveY: -1 });
+  Object.assign(p, { x: 45, y: w.camY + VIEW_H - 12 });
+  w.dropPickup('coil', 320, w.camY + 200);
+  w.pickups.items[0]!.homing = true;
+  run(w, 600);
+  expect(w.modules.has('coil')).toBe(true);
+});

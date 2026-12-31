@@ -38,6 +38,8 @@ export class GameScene extends Phaser.Scene {
   private endLeft = 0;
   /** Players whose controller has gone. */
   private lost = new Set<number>();
+  /** Those we have already paused for, so it happens once and not on every frame. */
+  private warned = new Set<number>();
   private inputs: (PlayerInput | null)[] = [];
 
   constructor() {
@@ -54,6 +56,7 @@ export class GameScene extends Phaser.Scene {
     this.endLeft = END_DELAY_SECONDS;
     this.inputs = [];
     this.lost = new Set();
+    this.warned = new Set();
     this.scene.launch('hud', { world: this.world, view: this.view });
     this.hud = this.scene.get<HudScene>('hud');
     this.scene.bringToTop('hud');
@@ -81,15 +84,27 @@ export class GameScene extends Phaser.Scene {
 
   private readonly onResume = (_systems: unknown, data?: { device?: Device }): void => {
     if (data?.device !== undefined) this.takeOver(data.device);
+    for (const i of this.lost) this.hud.showToast(`P${i + 1}: press start on any device`, 5);
   };
 
   /** A spare device steps in for a missing controller. */
   private takeOver(device: Device): boolean {
+    this.checkPads();
     const [player] = this.lost;
     if (player === undefined || this.devices.includes(device)) return false;
     this.devices[player] = device;
     this.lost.delete(player);
+    this.warned.delete(player);
     return true;
+  }
+
+  private checkPads(): void {
+    this.devices.forEach((device, i) => {
+      if (services.input.isConnected(device)) {
+        this.lost.delete(i);
+        this.warned.delete(i);
+      } else this.lost.add(i);
+    });
   }
 
   private pause(lostPad = false): void {
@@ -140,7 +155,7 @@ export class GameScene extends Phaser.Scene {
     for (const e of services.input.takeMenu()) {
       const player = devices.indexOf(e.device);
       const go = e.action === 'start' || (e.action === 'confirm' && world.status === 'continue');
-      if (e.action === 'start' && player < 0 && this.takeOver(e.device)) continue;
+      if (player < 0 && go && this.takeOver(e.device) && world.status !== 'continue') continue;
       if (world.status === 'continue' && go) {
         if (world.continueTicksLeft < playerData.continueTicks - CONTINUE_GUARD_TICKS) world.continueGame();
       } else if (e.action === 'start' && player < 0 && devices.length < 2) {
@@ -152,14 +167,12 @@ export class GameScene extends Phaser.Scene {
         return;
       }
     }
-    // A pad that drops out mid-fight should not cost a life. Pause once, not on every frame it is missing.
-    devices.forEach((device, i) => {
-      if (services.input.isConnected(device)) this.lost.delete(i);
-      else if (!this.lost.has(i)) {
-        this.lost.add(i);
-        if (world.players[i]!.state !== 'out') this.pause(true);
-      }
-    });
+    // A pad that drops out mid-fight should not cost a life. Players who are out only matter once revived.
+    this.checkPads();
+    const fresh = [...this.lost].filter((i) => world.players[i]!.state !== 'out' && !this.warned.has(i));
+    if (fresh.length === 0) return;
+    fresh.forEach((i) => this.warned.add(i));
+    this.pause(true);
   }
 
   private finish(): void {

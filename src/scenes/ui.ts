@@ -22,14 +22,20 @@ export interface MenuItem {
 export class MenuList {
   private readonly rows: Phaser.GameObjects.BitmapText[];
   private index = 0;
+  private pressed = -1;
 
   constructor(scene: Phaser.Scene, x: number, y: number, private readonly items: MenuItem[], gap = 22) {
     this.rows = items.map((item, i) => {
       const row = text(scene, x, y + i * gap, 'medium', item.label()).setOrigin(0.5, 0);
       row.setInteractive({ useHandCursor: true });
       row.on('pointerover', () => this.select(i));
-      // On release, so the press that closes a menu can't also fire the gun.
+      row.on('pointerout', () => (this.pressed = -1));
+      // On release, so the press that closes a menu can't also fire the gun. It must have started
+      // here too, or letting go of the fire button after pausing would pick whatever is under it.
+      row.on('pointerdown', () => (this.pressed = i));
       row.on('pointerup', () => {
+        if (this.pressed !== i) return;
+        this.pressed = -1;
         this.select(i);
         this.activate({ action: 'confirm', device: 'keyboard' });
       });

@@ -256,7 +256,7 @@ export class ResultScene extends Phaser.Scene {
     this.heading();
     text(this, 320, 150, 'medium', 'New high score: enter your initials', COLOR.teal).setOrigin(0.5, 0);
     this.letters = [0, 1, 2].map((i) => text(this, 320 + (i - 1) * 52, 196, 'big', 'A').setOrigin(0.5, 0));
-    text(this, 320, 290, 'small', 'Up and down change   Left and right move   Fire for next', COLOR.white).setOrigin(0.5, 0);
+    text(this, 320, 290, 'small', 'Up and down change   Left and right move   Space or A for next', COLOR.white).setOrigin(0.5, 0);
     this.drawLetters();
   }
 

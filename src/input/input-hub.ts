@@ -26,9 +26,9 @@ const MENU_KEYS: Record<string, MenuAction> = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   Enter: 'start', NumpadEnter: 'start', Space: 'confirm', Escape: 'back', KeyP: 'back',
 };
-/** Standard gamepad layout: A, B, the right trigger, Start and the d-pad. */
+/** Standard gamepad layout: A, B, Start and the d-pad. Not the triggers: they are held and tapped in play. */
 const PAD_BUTTONS: [number, MenuAction][] = [
-  [0, 'confirm'], [7, 'confirm'], [1, 'back'], [9, 'start'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right'],
+  [0, 'confirm'], [1, 'back'], [9, 'start'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right'],
 ];
 
 /** The single reader for keyboard, mouse and gamepads, for both play and menus. */
@@ -121,8 +121,7 @@ export class InputHub {
       if (!isUsable(pad)) continue;
       const x = pad.axes[0] ?? 0;
       const y = pad.axes[1] ?? 0;
-      const on = new Map<MenuAction, boolean>();
-      for (const [b, action] of PAD_BUTTONS) on.set(action, on.get(action) || Boolean(pad.buttons[b]?.pressed));
+      const on = new Map<MenuAction, boolean>(PAD_BUTTONS.map(([b, action]) => [action, Boolean(pad.buttons[b]?.pressed)]));
       if (x < -STICK_MENU) on.set('left', true);
       if (x > STICK_MENU) on.set('right', true);
       if (y < -STICK_MENU) on.set('up', true);
