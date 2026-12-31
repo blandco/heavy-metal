@@ -1,0 +1,16 @@
+html, body { margin: 0; height: 100%; background: #061016; overflow: hidden; }
+#game { position: relative; height: 100%; display: grid; place-items: center; }
+#game canvas { grid-area: 1 / 1; display: block; image-rendering: pixelated; }
+/* CRT filter: scanlines, a faint phosphor mask and darker corners. Off unless .crt is set. */
+#game::after { content: none; }
+#game.crt::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 26%) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgb(255 60 60 / 5%) 0 1px, rgb(60 255 120 / 5%) 1px 2px, rgb(70 110 255 / 5%) 2px 3px),
+    radial-gradient(ellipse at center, transparent 62%, rgb(0 0 0 / 42%) 100%);
+}
+#debug {
+  position: fixed; left: 8px; top: 8px; margin: 0; padding: 6px 8px; pointer-events: none;
+  font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; color: #eef3ee; background: rgb(6 16 22 / 85%);
+}

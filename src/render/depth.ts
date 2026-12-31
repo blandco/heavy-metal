@@ -1,15 +1,24 @@
-/** Draw order, low to high. Enemy bullets will sit above every effect. */
+/** Draw order, low to high. Enemy bullets live in the HUD scene, above every effect. */
 export const DEPTH = {
   floor: 0,
-  wall: 5,
+  decal: 2,
+  reflection: 4,
+  water: 5,
+  wall: 6,
+  pad: 8,
+  groundFx: 9,
   debris: 10,
-  shadow: 18,
-  legs: 20,
-  torso: 21,
-  sparks: 40,
-  muzzle: 41,
-  playerBullets: 45,
-  enemyBullets: 80,
-  reticle: 85,
-  debug: 100,
+  /** Actors sort by y within this band. */
+  actors: 20,
+  projectiles: 40,
+  effects: 45,
+  glow: 50,
+  shafts: 55,
+  dust: 60,
+  foreground: 70,
 } as const;
+
+/** Projectiles are drawn this far above their ground position, at chest height. */
+export const LIFT = 9;
+
+export const actorDepth = (y: number, camY: number) => DEPTH.actors + (y - camY + 64) / 100;

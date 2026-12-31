@@ -1,0 +1,214 @@
+import Phaser from 'phaser';
+import { AudioEngine } from '../audio/engine';
+import { GameAudio } from '../audio/game-audio';
+import artRoom from '../data/levels/art-room.json';
+import { applyDisplaySettings, createGame } from '../display';
+import { InputHub } from '../input/input-hub';
+import { LIFT } from '../render/depth';
+import { LightRig } from '../render/lights';
+import { WorldView } from '../render/world-view';
+import { BootScene } from '../scenes/boot-scene';
+import { HudScene } from '../scenes/hud-scene';
+import { text } from '../scenes/ui';
+import { services } from '../services';
+import { settings, type Quality } from '../settings';
+import { FixedStepper } from '../sim/stepper';
+import type { EnemyKind, SimEvent } from '../sim/types';
+import { VIEW_H, VIEW_W, World } from '../sim/world';
+import { DebugPanel } from './debug-panel';
+
+const ATLASES = ['heroes', 'enemies', 'props', 'terrain', 'fx'];
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+let ambient = 0.3;
+
+/** A playable room with every light and effect on a button. */
+class StageScene extends Phaser.Scene {
+  world!: World;
+  private view!: WorldView;
+  private hud!: HudScene;
+  private stepper = new FixedStepper();
+  private sound_!: GameAudio;
+  private debug!: DebugPanel;
+
+  constructor() {
+    super('stage');
+  }
+
+  create(): void {
+    this.world = new World(artRoom, 2);
+    this.world.godMode = true;
+    // Keep the camera still so the whole set stays in view.
+    this.world.cameraLocked = true;
+    this.world.camY = this.world.prevCamY = 16;
+    this.world.players.forEach((p, i) => Object.assign(p, { x: 260 + i * 120, prevX: 260 + i * 120, y: 330, prevY: 330 }));
+    this.view = new WorldView(this, this.world);
+    this.sound_ = new GameAudio(services.audio);
+    this.scene.launch('hud', { world: this.world, view: this.view });
+    this.hud = this.scene.get<HudScene>('hud');
+    this.scene.bringToTop('hud');
+    this.debug = new DebugPanel(this, this.world, this.view, this.hud);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.debug.destroy();
+      this.scene.stop('hud');
+    });
+    $('info').textContent = 'Move and shoot with the normal controls. Player 2 stands still for comparison. Backtick opens the debug panel.';
+  }
+
+  spawn(kind: EnemyKind): void {
+    this.world.spawnEnemy(kind, 160 + Math.random() * 320, this.world.camY + 110, false);
+  }
+
+  fire(make: (x: number, y: number) => SimEvent): void {
+    this.world.events.push(make(VIEW_W / 2, this.world.camY + 170));
+  }
+
+  override update(_time: number, delta: number): void {
+    services.input.takeMenu();
+    const { world, view } = this;
+    world.secondBeatTicks = Math.round(services.audio.announcerSecondBeat * 60);
+    const alpha = this.stepper.advance(delta, () => {
+      const p = world.players[0]!;
+      world.step([services.input.sample('keyboard', p.x - view.scrollX, p.y - LIFT - view.scrollY, p.aim), null]);
+    });
+    for (const e of world.events) {
+      view.handle(e);
+      this.hud.handle(e);
+      this.sound_.handle(e, world);
+    }
+    world.events.length = 0;
+    view.ambientOverride = ambient;
+    view.update(alpha, Math.min(delta, 100) / 1000);
+    this.debug.update(delta, alpha);
+    if (this.scene.isActive('hud')) this.hud.refresh(alpha, Math.min(delta, 100) / 1000);
+  }
+}
+
+/** Every frame in one atlas, animations playing, lit by the pointer. */
+class GalleryScene extends Phaser.Scene {
+  private rig!: LightRig;
+  private items: { image: Phaser.GameObjects.Image; frames: string[] }[] = [];
+  private height = 0;
+  private clock = 0;
+
+  constructor() {
+    super('gallery');
+  }
+
+  create(data: { atlas: string }): void {
+    this.rig = new LightRig(this);
+    this.items = [];
+    this.clock = 0;
+    this.cameras.main.setBackgroundColor(0x26363f).setScroll(0, 0);
+    const groups = new Map<string, string[]>();
+    for (const name of this.textures.get(data.atlas).getFrameNames().sort()) {
+      if (name.endsWith('_glow')) continue;
+      const base = name.replace(/_\d+$/, '');
+      // Floor and wall slices are pieces of one picture, not animations.
+      const key = data.atlas === 'terrain' ? name : base;
+      groups.set(key, [...(groups.get(key) ?? []), name]);
+    }
+    let [x, y, row] = [8, 8, 0];
+    for (const [key, frames] of groups) {
+      frames.sort((a, b) => Number(a.match(/\d+$/)?.[0] ?? 0) - Number(b.match(/\d+$/)?.[0] ?? 0));
+      const frame = this.textures.getFrame(data.atlas, frames[0]);
+      const label = text(this, 0, 0, 'small', key.replace(/_/g, ' '), 0xcfdadc);
+      const w = Math.max(frame.width, label.width) + 10;
+      if (x + w > VIEW_W) [x, y, row] = [8, y + row + 20, 0];
+      const image = this.add.image(x, y, data.atlas, frames[0]).setOrigin(0);
+      if (data.atlas !== 'fx') image.setPipeline('Light2D');
+      const hasGlow = this.textures.get(data.atlas).has(`${frames[0]}_glow`);
+      if (hasGlow) this.add.image(x, y, data.atlas, `${frames[0]}_glow`).setOrigin(0).setName('glow');
+      this.items.push({ image, frames });
+      if (hasGlow) this.items.push({ image: this.children.list.at(-1) as Phaser.GameObjects.Image, frames: frames.map((f) => `${f}_glow`) });
+      label.setPosition(x, y + frame.height + 2);
+      x += w;
+      row = Math.max(row, frame.height);
+    }
+    this.height = y + row + 30;
+    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
+      const camera = this.cameras.main;
+      camera.scrollY = Math.round(Math.max(0, Math.min(Math.max(0, this.height - VIEW_H), camera.scrollY + dy * 0.5)));
+    });
+    $('info').textContent = `${data.atlas}: ${groups.size} items. Move the pointer to light them and scroll for more.`;
+  }
+
+  override update(_time: number, delta: number): void {
+    services.input.takeMenu();
+    this.clock += delta / 1000;
+    for (const { image, frames } of this.items) if (frames.length > 1) image.setFrame(frames[Math.floor(this.clock * 9) % frames.length]!);
+    const { scrollY } = this.cameras.main;
+    const pointer = this.input.activePointer;
+    Object.assign(this.rig.ambient, { r: ambient + 0.2, g: ambient + 0.2, b: ambient + 0.2 });
+    this.rig.begin();
+    this.rig.add(pointer.x, pointer.y + scrollY, 200, 0xffe9b0, 1.3, 1);
+    this.rig.commit(scrollY, VIEW_H);
+  }
+}
+
+services.audio = new AudioEngine();
+const stage = new StageScene();
+const game = createGame([new BootScene('stage'), stage, new GalleryScene(), new HudScene()]);
+services.input = new InputHub(game.canvas);
+applyDisplaySettings();
+
+function button(parent: string, label: string, onClick: (b: HTMLButtonElement) => void): HTMLButtonElement {
+  const b = Object.assign(document.createElement('button'), { textContent: label });
+  b.addEventListener('click', () => {
+    onClick(b);
+    // Give the keyboard back to the game.
+    b.blur();
+  });
+  $(parent).append(b);
+  return b;
+}
+
+const tabs = ['stage', ...ATLASES].map((name) => button('tabs', name, () => show(name)));
+function show(name: string): void {
+  tabs.forEach((t) => t.setAttribute('aria-pressed', String(t.textContent === name)));
+  for (const key of ['stage', 'gallery', 'hud']) game.scene.stop(key);
+  if (name === 'stage') game.scene.start('stage');
+  else game.scene.start('gallery', { atlas: name });
+}
+tabs[0]!.setAttribute('aria-pressed', 'true');
+
+const effects: Record<string, (x: number, y: number) => SimEvent> = {
+  Explosion: (x, y) => ({ type: 'explosion', x, y, radius: 62 }),
+  'Machine death': (x, y) => ({ type: 'enemyKilled', x, y, kind: 'turret', points: 0 }),
+  'Crystal break': (x, y) => ({ type: 'tileBroken', x, y, tile: 'c' }),
+  'Wall break': (x, y) => ({ type: 'tileBroken', x, y, tile: '%' }),
+  'Drill erupts': (x, y) => ({ type: 'drillErupt', x, y }),
+  Geyser: (x, y) => ({ type: 'geyser', x, y: y + 90 }),
+  Splash: (x, y) => ({ type: 'splash', x, y: y + 90, big: true }),
+  'Player hurt': (x, y) => ({ type: 'playerHurt', x, y, player: 0 }),
+  'Module pickup': (x, y) => ({ type: 'moduleCollected', x, y, module: 'coil' }),
+  'Boss slam': (x, y) => ({ type: 'bossSlam', x, y }),
+  'Breaker blast': (x, y) => ({ type: 'breakerBlast', x, y }),
+};
+for (const [label, make] of Object.entries(effects)) button('effects', label, () => stage.world && stage.fire(make));
+button('effects', 'Bullet ring', () => stage.world.ring(VIEW_W / 2, stage.world.camY + 150, 16, 60, 0, 20));
+button('effects', 'Full sequence', () => {
+  if (!stage.world.sequence) stage.world.grantAllModules();
+});
+for (const kind of ['walker', 'turret', 'drill', 'cart', 'target'] as const) button('spawns', kind, () => stage.spawn(kind));
+button('spawns', 'boss', () => stage.world.skipToBoss());
+button('spawns', 'clear', () => {
+  stage.world.enemies.count = 0;
+  stage.world.boss = null;
+  stage.world.clearEnemyBullets(false);
+});
+
+$<HTMLInputElement>('ambient').addEventListener('input', (e) => (ambient = Number((e.target as HTMLInputElement).value)));
+// Changes here apply to this page only and are not saved.
+const quality = $<HTMLSelectElement>('quality');
+quality.value = settings.quality;
+quality.addEventListener('change', () => (settings.quality = quality.value as Quality));
+const crt = $<HTMLInputElement>('crt');
+crt.checked = settings.crt;
+crt.addEventListener('change', () => {
+  settings.crt = crt.checked;
+  applyDisplaySettings();
+});
+const reduced = $<HTMLInputElement>('reduced');
+reduced.checked = settings.reducedEffects;
+reduced.addEventListener('change', () => (settings.reducedEffects = reduced.checked));
+if (import.meta.env.DEV) Object.assign(window, { __stage: stage });

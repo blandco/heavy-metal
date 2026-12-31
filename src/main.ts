@@ -1,27 +1,18 @@
-import Phaser from 'phaser';
-import { GAME_CONFIG, VIEW_HEIGHT, VIEW_WIDTH } from './config/game.config';
-import { pixelPerfectZoom } from './render/scaling';
+import { AudioEngine } from './audio/engine';
+import { GAME_CONFIG } from './config/game.config';
+import { applyDisplaySettings, createGame } from './display';
+import { InputHub } from './input/input-hub';
 import { BootScene } from './scenes/boot-scene';
-import { RoomScene } from './scenes/room-scene';
+import { GameScene } from './scenes/game-scene';
+import { HudScene } from './scenes/hud-scene';
+import { PauseScene, ResultScene, TitleScene } from './scenes/menu-scenes';
+import { services } from './services';
 
 document.title = GAME_CONFIG.title;
-
-const zoom = () => pixelPerfectZoom(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
-
-const game = new Phaser.Game({
-  type: Phaser.WEBGL,
-  parent: 'game',
-  width: VIEW_WIDTH,
-  height: VIEW_HEIGHT,
-  backgroundColor: '#0b1a24',
-  pixelArt: true,
-  banner: false,
-  // Our own stepper handles timing, so it needs the raw frame delta.
-  fps: { smoothStep: false },
-  // Sound goes through our own Web Audio code.
-  audio: { noAudio: true },
-  scale: { mode: Phaser.Scale.NONE, zoom: zoom() },
-  scene: [BootScene, RoomScene],
-});
-
-window.addEventListener('resize', () => game.scale.setZoom(zoom()));
+services.audio = new AudioEngine();
+const game = createGame([
+  new BootScene('title'), new TitleScene(), new GameScene(), new HudScene(), new PauseScene(), new ResultScene(),
+]);
+services.input = new InputHub(document.getElementById('game')!.querySelector('canvas') ?? game.canvas);
+applyDisplaySettings();
+if (import.meta.env.DEV) Object.assign(window, { __game: game });
