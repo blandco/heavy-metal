@@ -1,0 +1,78 @@
+import modules from '../data/modules.json';
+import type { SimEvent } from '../sim/types';
+import { VIEW_W, type World } from '../sim/world';
+import type { AudioEngine } from './engine';
+
+const SLAMS = ['slam1', 'slam2', 'slam3', 'slam4'] as const;
+const WARN_SECONDS = 5;
+
+/** Turns game events into sound. */
+export class GameAudio {
+  private lastSecond = -1;
+
+  constructor(private readonly audio: AudioEngine) {}
+
+  music(world: World): void {
+    if (world.breaker) this.audio.playMusic('breaker');
+    else this.audio.playMusic(world.boss ? 'boss' : 'level');
+  }
+
+  /** Countdown beeps, once per second. */
+  update(world: World): void {
+    const ticks = world.status === 'continue' ? world.continueTicksLeft : world.breaker && !world.sequence ? world.breaker.ticksLeft : 0;
+    const second = Math.ceil(ticks / 60);
+    if (second === this.lastSecond) return;
+    this.lastSecond = second;
+    if (world.status === 'continue') this.audio.play('tick');
+    else if (second > 0 && second <= WARN_SECONDS && ticks < modules.breakerTicks) this.audio.play('warn', { volume: 0.7 });
+  }
+
+  handle(e: SimEvent, world: World): void {
+    const a = this.audio;
+    const pan = 'x' in e ? ((e.x / VIEW_W) * 2 - 1) * 0.6 : 0;
+    const vary = 0.94 + Math.random() * 0.12;
+    switch (e.type) {
+      case 'shot':
+        if (e.kind === 'rivetGun') a.play('rivet', { pan, volume: 0.5, rate: vary });
+        else if (e.kind === 'brineCutter') a.play('cutter', { pan, volume: 0.5, rate: vary });
+        else a.play('breakerShot', { pan, volume: 0.8, rate: vary });
+        break;
+      case 'enemyHit': case 'tileHit': a.play('hit', { pan, volume: 0.35, rate: vary }); break;
+      case 'enemyKilled': a.play(e.kind === 'target' ? 'shatter' : 'explosion', { pan, volume: 0.75, rate: vary }); break;
+      case 'explosion': a.play('explosion', { pan, rate: 0.85 }); break;
+      case 'tileBroken': a.play(e.tile === 'c' ? 'shatter' : 'crumble', { pan, volume: 0.7, rate: vary }); break;
+      case 'enemyShot': a.play('enemyShot', { pan, volume: 0.45, rate: vary }); break;
+      case 'enemyCharge': a.play('charge', { pan, volume: 0.25 }); break;
+      case 'drillWarn': a.play('rumble', { pan, volume: 0.8 }); break;
+      case 'drillErupt': case 'geyser': a.play('erupt', { pan, volume: 0.7, rate: vary }); break;
+      case 'chargeThrown': a.play('throwCharge', { pan, volume: 0.6 }); break;
+      case 'playerHurt': a.play('hurt', { pan }); break;
+      case 'playerDied': a.play('death', { pan }); break;
+      case 'splash': a.play('splash', { pan, volume: e.big ? 0.6 : 0.25, rate: vary }); break;
+      case 'pickup': a.play('pickup', { volume: 0.7 }); break;
+      case 'moduleCollected': a.play('module'); break;
+      case 'moduleDropped': case 'moduleExpired': a.play('moduleLost'); break;
+      case 'challengeStarted': a.play('challengeStart'); break;
+      case 'challengeWon': a.play('challengeWin'); break;
+      case 'challengeFailed': a.play('challengeFail'); break;
+      case 'sequenceMusicCut': a.cutToSilence(); break;
+      case 'sequenceSlam':
+        if (e.index === 0) a.endSilence();
+        a.play(SLAMS[e.index]!);
+        break;
+      case 'sequenceName':
+        a.play('nameHit');
+        if (e.word === 0) a.playAnnouncer();
+        break;
+      case 'breakerBlast': a.play('bigExplosion', { volume: 0.9 }); this.music(world); break;
+      case 'breakerEnded': case 'continued': this.music(world); break;
+      case 'bossArrived': a.play('bossRoar'); this.music(world); break;
+      case 'bossCharge': a.play('bossRoar', { volume: 0.8, rate: 1.2 }); break;
+      case 'bossSlam': a.play('bigExplosion', { pan, volume: 0.8 }); break;
+      case 'bossDefeated': a.stopMusic(0.5); a.play('bigExplosion'); break;
+      case 'levelCleared': a.play('challengeWin'); a.playMusic('title'); break;
+      case 'continueStarted': case 'gameOver': a.stopMusic(0.8); break;
+      default: break;
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "pitchSemitones": -4,
+  "distortion": 0.3,
+  "reverbMix": 0.22,
+  "reverbSeconds": 0.5,
+  "compression": 0.6,
+  "sampleRateHz": 11025,
+  "bits": 8,
+  "gain": 1,
+  "secondBeatSeconds": 0.55
+}
