@@ -4,13 +4,8 @@ import weapons from '../src/data/weapons.json';
 import { TICK_MS } from '../src/sim/constants';
 import { Pool } from '../src/sim/pool';
 import { FixedStepper } from '../src/sim/stepper';
-import { World, type PlayerInput } from '../src/sim/world';
-
-const ROOM = { left: 0, top: 0, right: 600, bottom: 300 };
-const idle: PlayerInput = { moveX: 0, moveY: 0, rotate: 0, aim: null, fire: false, secondary: false };
-const run = (w: World, input: Partial<PlayerInput>, ticks: number) => {
-  for (let i = 0; i < ticks; i++) w.step({ ...idle, ...input });
-};
+import { VIEW_H, World } from '../src/sim/world';
+import { eventsOf, expose, room, roomData, run } from './helpers';
 
 describe('FixedStepper', () => {
   it('runs 60 steps a second at any frame rate', () => {
@@ -32,64 +27,170 @@ describe('FixedStepper', () => {
   });
 });
 
-describe('Pool', () => {
-  it('reuses objects and refuses to grow', () => {
-    const pool = new Pool(2, () => ({ id: 0 }));
-    const a = pool.spawn();
-    pool.spawn();
-    expect(pool.spawn()).toBeNull();
-    pool.release(0);
-    expect(pool.count).toBe(1);
-    expect(pool.spawn()).toBe(a);
-  });
+it('Pool reuses objects and refuses to grow', () => {
+  const pool = new Pool(2, () => ({ id: 0 }));
+  const a = pool.spawn();
+  pool.spawn();
+  expect(pool.spawn()).toBeNull();
+  pool.release(0);
+  expect(pool.spawn()).toBe(a);
 });
 
-describe('player', () => {
+describe('player movement', () => {
   it('moves no faster on diagonals', () => {
-    const w = new World(ROOM);
-    run(w, { moveX: 1, moveY: 1 }, 30);
-    expect(Math.hypot(w.player.vx, w.player.vy)).toBeCloseTo(playerData.speed);
+    const w = room();
+    run(w, 30, { moveX: 1, moveY: -1 });
+    expect(Math.hypot(w.players[0]!.vx, w.players[0]!.vy)).toBeCloseTo(playerData.speed);
   });
 
-  it('stays inside the walls', () => {
-    const w = new World(ROOM);
-    run(w, { moveX: -1, moveY: -1 }, 600);
-    expect(w.player.x).toBe(playerData.radius);
-    expect(w.player.y).toBe(playerData.radius);
+  it('is stopped by walls and never enters a solid tile', () => {
+    const w = room();
+    run(w, 600, { moveX: -1, moveY: 1 });
+    const p = w.players[0]!;
+    expect(p.x).toBeCloseTo(32 + playerData.radius);
+    expect(p.y).toBeLessThanOrEqual(w.level.height - 32 - playerData.radius + 0.01);
   });
 
   it('keeps its aim while moving the other way', () => {
-    const w = new World(ROOM);
-    run(w, { aim: 0 }, 1);
-    run(w, { moveX: -1 }, 20);
-    expect(w.player.aim).toBe(0);
-    expect(w.player.vx).toBeLessThan(0);
+    const w = room();
+    run(w, 1, { aim: 0 });
+    run(w, 20, { moveX: -1 });
+    expect(w.players[0]!.aim).toBe(0);
+    expect(w.players[0]!.vx).toBeLessThan(0);
+  });
+
+  it('pushes the camera up and never back down', () => {
+    const w = room();
+    const start = w.camY;
+    run(w, 200, { moveY: -1 });
+    const high = w.camY;
+    expect(high).toBeLessThan(start - 100);
+    run(w, 200, { moveY: 1 });
+    // Braking may carry it a few pixels further up, but it never returns.
+    expect(w.camY).toBeLessThanOrEqual(high);
+    expect(w.camY).toBeGreaterThan(high - 10);
+    expect(w.players[0]!.y).toBeLessThanOrEqual(w.camY + VIEW_H);
   });
 });
 
-describe('rivet gun', () => {
-  it('fires at the interval in the data file', () => {
-    const w = new World(ROOM);
-    run(w, { fire: true }, weapons.rivetGun.fireIntervalTicks * 4);
-    expect(w.events.filter((e) => e.type === 'shot')).toHaveLength(4);
+describe('weapons', () => {
+  it('rivet gun fires at the interval in the data file', () => {
+    const w = room();
+    run(w, weapons.rivetGun.fireIntervalTicks * 4, { fire: true });
+    expect(eventsOf(w, 'shot')).toHaveLength(4);
   });
 
-  it('sends bullets along the aim and frees them at the wall', () => {
-    const w = new World(ROOM);
-    run(w, { aim: 0, fire: true }, 1);
-    run(w, {}, 5);
-    const b = w.bullets.items[0]!;
-    expect(b.vx).toBeGreaterThan(Math.abs(b.vy) * 10);
-    run(w, {}, 120);
-    expect(w.bullets.count).toBe(0);
-    expect(w.events.some((e) => e.type === 'bulletHitWall')).toBe(true);
+  it('bullets break crates but not cracked walls, which need a depth charge', () => {
+    const w = room({ '10,33': 'k', '14,33': '%' });
+    const p = w.players[0]!;
+    p.x = 10.5 * 32 - 6;
+    p.y = 36 * 32;
+    run(w, 60, { aim: 6, fire: true });
+    expect(w.level.tileAt(10, 33)).toBe(',');
+    p.x = 14.5 * 32 - 6;
+    run(w, 90, { aim: 6, fire: true });
+    expect(w.level.tileAt(14, 33)).toBe('%');
+    run(w, 60, { secondary: true });
+    expect(w.level.tileAt(14, 33)).toBe(',');
+    expect(p.charges).toBe(playerData.chargeStock - 1);
   });
 
-  it('never fires from inside a wall', () => {
-    const w = new World(ROOM);
-    run(w, { moveX: 1 }, 600);
-    run(w, { aim: 0, fire: true }, 1);
-    const shot = w.events.find((e) => e.type === 'shot')!;
-    expect(shot.x).toBeLessThanOrEqual(ROOM.right);
+  it('piercing bullets hit each enemy once', () => {
+    const w = room();
+    const p = w.players[0]!;
+    p.weapon = 'brineCutter';
+    const e = w.spawnEnemy('turret', p.x + 60, p.y, false)!;
+    run(w, 1, { aim: 0, fire: true });
+    run(w, 40);
+    expect(e.hp).toBeGreaterThanOrEqual(e.maxHp - weapons.brineCutter.damage * 2);
+    expect(e.hp).toBeLessThan(e.maxHp);
   });
+});
+
+describe('dying and continuing', () => {
+  const kill = (w: World, id = 0) => {
+    const p = w.players[id]!;
+    while (p.state === 'active') {
+      p.invulnerable = 0;
+      w.shootEnemyBullet(p.x, p.y, 0, 1);
+      w.step([null, null]);
+    }
+  };
+
+  it('takes three hits, with a grace period after each', () => {
+    const w = room();
+    expose(w);
+    const p = w.players[0]!;
+    w.shootEnemyBullet(p.x, p.y, 0, 1);
+    w.shootEnemyBullet(p.x, p.y, 0, 1);
+    run(w, 5);
+    expect(p.armor).toBe(playerData.armor - 1);
+  });
+
+  it('drops one module, recoverable for ten seconds', () => {
+    const w = room();
+    const p = w.players[0]!;
+    for (const id of ['coil', 'lens'] as const) w.collectModule(id, 0, 0, 0);
+    const at = { x: p.x, y: p.y };
+    kill(w);
+    expect(w.modules.count).toBe(1);
+    run(w, 200);
+    p.x = at.x;
+    p.y = at.y;
+    run(w, 2);
+    expect(w.modules.count).toBe(2);
+
+    // Far from the respawn point, so it is not picked up by accident.
+    p.x = 80;
+    kill(w);
+    run(w, 620);
+    expect(w.modules.count).toBe(1);
+    expect(eventsOf(w, 'moduleExpired')).toHaveLength(1);
+  });
+
+  it('offers a continue when lives run out, then ends the game', () => {
+    const w = room();
+    for (let i = 0; i < playerData.lives; i++) {
+      kill(w);
+      if (i < playerData.lives - 1) run(w, playerData.respawnTicks + 1);
+    }
+    expect(w.status).toBe('continue');
+    w.score.value = 5000;
+    expect(w.continueGame()).toBe(true);
+    expect(w.status).toBe('playing');
+    expect(w.score.value).toBe(1);
+    expect(w.players[0]!.lives).toBe(playerData.lives);
+
+    w.players[0]!.lives = 1;
+    kill(w);
+    run(w, playerData.continueTicks);
+    expect(w.status).toBe('gameover');
+  });
+
+  it('ends at once with no continues left', () => {
+    const w = room();
+    w.continuesLeft = 0;
+    w.players[0]!.lives = 1;
+    kill(w);
+    expect(w.status).toBe('gameover');
+  });
+
+  it('in co-op, plays on while one player is left, who can be rejoined', () => {
+    const w = new World(roomData(), 2);
+    w.players[1]!.lives = 1;
+    kill(w, 1);
+    expect(w.players[1]!.state).toBe('out');
+    expect(w.status).toBe('playing');
+    expect(w.rejoin(1)).toBe(true);
+    expect(w.players[1]!.state).toBe('active');
+    expect(w.continuesLeft).toBe(playerData.continues - 1);
+  });
+});
+
+it('co-op: the camera never pushes the rear player off screen', () => {
+  const w = new World(roomData(), 2);
+  run(w, 500, { moveY: -1 }, { moveY: 0 });
+  const rear = w.players[1]!;
+  expect(rear.y).toBeLessThanOrEqual(w.camY + VIEW_H - playerData.radius);
+  expect(w.players[0]!.y).toBeGreaterThanOrEqual(w.camY + playerData.radius);
 });

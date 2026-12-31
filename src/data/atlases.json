@@ -1,1 +1,5 @@
-["heroes", "fx", "world"]
+{
+  "lit": ["heroes", "enemies", "props", "terrain"],
+  "unlit": ["fx"],
+  "fonts": ["small", "medium", "big"]
+}

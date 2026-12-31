@@ -1,7 +1,18 @@
 {
   "speed": 125,
+  "waterSpeedScale": 0.75,
   "acceleration": 1500,
-  "radius": 12,
+  "radius": 11,
+  "hurtRadius": 8,
   "muzzleForward": 22,
-  "muzzleSide": 6
+  "muzzleSide": 6,
+  "lives": 3,
+  "armor": 3,
+  "hurtInvulnerableTicks": 75,
+  "respawnTicks": 80,
+  "respawnInvulnerableTicks": 150,
+  "chargeStock": 3,
+  "chargeMax": 6,
+  "continues": 3,
+  "continueTicks": 600
 }

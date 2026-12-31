@@ -1,0 +1,7 @@
+{
+  "retryTicks": 180,
+  "shatter": { "title": "SHATTER 5 CRYSTALS", "module": "coil", "ticks": 660, "targets": 5 },
+  "nest": { "title": "CLEAR THE NEST UNHURT", "module": "lens", "ticks": 960, "walkers": 4, "spawnGapTicks": 26 },
+  "flood": { "title": "STAY IN THE RING", "module": "piston", "ticks": 540, "radius": 58, "graceTicks": 70, "geyserGapTicks": 34, "geyserWarnTicks": 44, "bullets": 5, "bulletSpeed": 95 },
+  "cart": { "title": "STOP THE RUNAWAY CART", "module": "core", "ticks": 600 }
+}

@@ -3,9 +3,41 @@
     "name": "Rivet Gun",
     "fireIntervalTicks": 7,
     "bulletSpeed": 430,
-    "bulletRadius": 3,
+    "bulletRadius": 4,
     "damage": 10,
     "range": 460,
-    "spreadDegrees": 1.5
+    "spreadDegrees": 1.5,
+    "angles": [0],
+    "pierce": false
+  },
+  "brineCutter": {
+    "name": "Brine Cutter",
+    "fireIntervalTicks": 6,
+    "bulletSpeed": 360,
+    "bulletRadius": 11,
+    "damage": 8,
+    "range": 125,
+    "spreadDegrees": 3,
+    "angles": [-14, 14],
+    "pierce": true
+  },
+  "heavyBreaker": {
+    "name": "Heavy Breaker",
+    "fireIntervalTicks": 7,
+    "bulletSpeed": 560,
+    "bulletRadius": 20,
+    "damage": 90,
+    "range": 620,
+    "spreadDegrees": 0,
+    "angles": [-20, 0, 20],
+    "pierce": true
+  },
+  "depthCharge": {
+    "name": "Depth Charge",
+    "cooldownTicks": 28,
+    "throwSpeed": 190,
+    "fuseTicks": 34,
+    "blastRadius": 62,
+    "damage": 80
   }
 }

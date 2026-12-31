@@ -1,0 +1,20 @@
+{
+  "order": ["coil", "lens", "piston", "core"],
+  "dropTicks": 600,
+  "breakerTicks": 1200,
+  "blastDamage": 200,
+  "bossDamageCapFraction": 0.4,
+  "perks": {
+    "coil": { "label": "Fire rate up", "fireIntervalScale": 0.8 },
+    "lens": { "label": "Range up", "rangeScale": 1.4 },
+    "piston": { "label": "Speed up", "speedScale": 1.15 },
+    "core": { "label": "Charges refill", "chargeRestockTicks": 360 }
+  },
+  "sequence": {
+    "musicCutTick": 24,
+    "silenceTicks": 9,
+    "slamOffsets": [0, 12, 22, 30],
+    "nameOffset": 52,
+    "holdTicks": 62
+  }
+}

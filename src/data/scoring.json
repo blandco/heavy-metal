@@ -1,0 +1,13 @@
+{
+  "chainTicks": 150,
+  "killsPerMultiplier": 4,
+  "maxMultiplier": 8,
+  "challengePoints": 2000,
+  "tilePoints": 10,
+  "bulletPoints": 10,
+  "pickupPoints": 100,
+  "clearPoints": 5000,
+  "lifePoints": 2000,
+  "parSeconds": 210,
+  "pointsPerSecondUnderPar": 100
+}

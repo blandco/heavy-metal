@@ -1,0 +1,14 @@
+{
+  "hero": { "origin": [0.5, 0.65625], "walkFrames": 8, "pixelsPerFrame": 6 },
+  "walker": { "origin": [0.5, 0.642857], "walkFrames": 6, "pixelsPerFrame": 4 },
+  "turret": { "origin": [0.5, 0.642857] },
+  "drill": { "origin": [0.5, 0.675], "frames": 4 },
+  "cart": { "origin": [0.5, 0.642857], "frames": 4 },
+  "boss": { "origin": [0.5, 0.578125], "frames": 4 },
+  "tileProp": { "origin": [0.5, 0.607143] },
+  "item": { "origin": [0.5, 0.675] },
+  "pad": { "origin": [0.5, 0.583333] },
+  "charge": { "origin": [0.5, 0.6875] },
+  "terrain": { "floorSheet": 8, "wallSheet": 4, "variants": 4 },
+  "crystal": { "variants": 3 }
+}

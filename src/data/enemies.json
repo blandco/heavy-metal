@@ -1,0 +1,24 @@
+{
+  "walker": {
+    "hp": 30, "radius": 15, "speed": 46, "points": 100, "contactDamage": true,
+    "walkTicks": [70, 130], "aimTicks": 26, "bulletSpeed": 125
+  },
+  "turret": {
+    "hp": 70, "radius": 16, "speed": 0, "points": 200, "contactDamage": false,
+    "idleTicks": 80, "chargeTicks": 32, "burst": 3, "burstGapTicks": 9, "turnTicks": 9, "bulletSpeed": 140
+  },
+  "drill": {
+    "hp": 60, "radius": 17, "speed": 92, "points": 250, "contactDamage": true,
+    "burrowTicks": [80, 150], "warnTicks": 38, "surfaceTicks": 105, "digTicks": 24,
+    "ringBullets": 8, "bulletSpeed": 105
+  },
+  "target": { "hp": 10, "radius": 13, "speed": 0, "points": 50, "contactDamage": false },
+  "cart": { "hp": 150, "radius": 18, "speed": 135, "points": 500, "contactDamage": false },
+  "boss": {
+    "name": "The Brine Dredger",
+    "hp": 2600, "halfWidth": 58, "halfHeight": 38, "points": 10000, "contactDamage": true,
+    "homeY": 78, "introTicks": 130, "restTicks": 50, "defeatTicks": 170,
+    "sweep": { "ticks": 270, "intervalTicks": 9, "enragedIntervalTicks": 7, "bulletSpeed": 118, "enragedBulletSpeed": 140, "arms": 3 },
+    "charge": { "trackTicks": 40, "lockTicks": 26, "speed": 430, "stopY": 282, "stuckTicks": 55, "returnTicks": 80, "ringBullets": 18, "bulletSpeed": 110, "enragedRepeats": 2 }
+  }
+}
