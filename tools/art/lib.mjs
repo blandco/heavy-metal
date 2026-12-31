@@ -62,44 +62,60 @@ export const circle = (cx, cy, r) => (x, y) => (x - cx) ** 2 + (y - cy) ** 2 <= 
 export const ellipse = (cx, cy, rx, ry) => (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
 export const rect = (x0, y0, x1, y1) => (x, y) => x >= x0 && x < x1 && y >= y0 && y < y1;
 
-/** Shelf-pack named sprites and write <name>.png and <name>.json (Phaser JSON hash). */
-export function writeAtlas(outDir, name, sprites, width = 512) {
-  const PAD = 2;
-  let x = PAD;
-  let y = PAD;
-  let shelf = 0;
-  const frames = {};
+const PAD = 2;
+
+/** Shelf-packs same-named sprites, so color and normal sheets line up exactly. */
+function pack(sprites, width) {
+  let [x, y, shelf] = [PAD, PAD, 0];
   const placed = [];
-  const entries = Object.entries(sprites).sort((a, b) => b[1].h - a[1].h);
-  for (const [frame, s] of entries) {
-    if (x + s.w + PAD > width) {
-      x = PAD;
-      y += shelf + PAD;
-      shelf = 0;
-    }
-    placed.push([s, x, y]);
-    frames[frame] = {
-      frame: { x, y, w: s.w, h: s.h },
-      rotated: false,
-      trimmed: false,
-      spriteSourceSize: { x: 0, y: 0, w: s.w, h: s.h },
-      sourceSize: { w: s.w, h: s.h },
-    };
+  const entries = Object.entries(sprites).sort((a, b) => b[1].h - a[1].h || (a[0] < b[0] ? -1 : 1));
+  for (const [name, s] of entries) {
+    if (x + s.w + PAD > width) [x, y, shelf] = [PAD, y + shelf + PAD, 0];
+    placed.push({ name, s, x, y });
     x += s.w + PAD;
     shelf = Math.max(shelf, s.h);
   }
-  const height = y + shelf + PAD;
+  return { placed, height: y + shelf + PAD };
+}
+
+function writeSheet(file, placed, width, height, pick, fill) {
   const png = new PNG({ width, height });
-  png.data.fill(0);
-  for (const [s, px, py] of placed) {
+  for (let i = 0; i < png.data.length; i += 4) png.data.set(fill, i);
+  for (const { name, s, x, y } of placed) {
+    const { data } = pick(name);
     for (let row = 0; row < s.h; row++) {
-      png.data.set(s.data.subarray(row * s.w * 4, (row + 1) * s.w * 4), ((py + row) * width + px) * 4);
+      png.data.set(data.subarray(row * s.w * 4, (row + 1) * s.w * 4), ((y + row) * width + x) * 4);
     }
   }
-  const file = `${outDir}/${name}`;
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(`${file}.png`, PNG.sync.write(png));
+  writeFileSync(file, PNG.sync.write(png));
+}
+
+/** Writes <name>.png and <name>.json (Phaser JSON hash), plus <name>_n.png when given normals. */
+export function writeAtlas(outDir, name, sprites, { width = 1024, normals = null } = {}) {
+  mkdirSync(outDir, { recursive: true });
+  const { placed, height } = pack(sprites, width);
+  const frames = {};
+  for (const { name: frame, s, x, y } of placed) {
+    const size = { w: s.w, h: s.h };
+    frames[frame] = { frame: { x, y, ...size }, rotated: false, trimmed: false, spriteSourceSize: { x: 0, y: 0, ...size }, sourceSize: size };
+  }
+  writeSheet(`${outDir}/${name}.png`, placed, width, height, (n) => sprites[n], [0, 0, 0, 0]);
+  if (normals) writeSheet(`${outDir}/${name}_n.png`, placed, width, height, (n) => normals[n], [128, 128, 255, 255]);
   const meta = { image: `${name}.png`, format: 'RGBA8888', size: { w: width, h: height }, scale: '1' };
-  writeFileSync(`${file}.json`, `${JSON.stringify({ frames, meta }, null, 1)}\n`);
-  console.log(`${name}: ${entries.length} frames, ${width}x${height}`);
+  writeFileSync(`${outDir}/${name}.json`, `${JSON.stringify({ frames, meta })}\n`);
+  console.log(`${name}: ${placed.length} frames, ${width}x${height}${normals ? ', with normals' : ''}`);
+}
+
+/** Writes a font sheet and its BMFont XML description. */
+export function writeFont(outDir, name, glyphs, { width = 512, advance, lineHeight }) {
+  mkdirSync(outDir, { recursive: true });
+  const { placed, height } = pack(glyphs, width);
+  writeSheet(`${outDir}/${name}.png`, placed, width, height, (n) => glyphs[n], [0, 0, 0, 0]);
+  const chars = placed.map(({ name: c, s, x, y }) =>
+    `<char id="${c.charCodeAt(0)}" x="${x}" y="${y}" width="${s.w}" height="${s.h}" xoffset="0" yoffset="0" xadvance="${advance}" page="0" chnl="15"/>`);
+  chars.push(`<char id="32" x="0" y="0" width="0" height="0" xoffset="0" yoffset="0" xadvance="${advance}" page="0" chnl="15"/>`);
+  writeFileSync(`${outDir}/${name}.xml`,
+    `<?xml version="1.0"?>\n<font><info face="${name}" size="${lineHeight}"/><common lineHeight="${lineHeight}" base="${lineHeight}" scaleW="${width}" scaleH="${height}" pages="1"/>`
+    + `<pages><page id="0" file="${name}.png"/></pages><chars count="${chars.length}">\n${chars.join('\n')}\n</chars></font>\n`);
+  console.log(`font ${name}: ${placed.length} glyphs`);
 }

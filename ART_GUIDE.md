@@ -1,0 +1,90 @@
+# Art guide
+
+All art loads from atlases in `public/atlases`. Replace a sheet, keep its frame names, and the game picks it up without code changes. Check the result at `/artroom.html`.
+
+## How the current art is made
+
+`npm run art` models each sprite in 3D, renders it from above, and reduces it to the palette. It writes the color sheet, the matching normal map and the JSON. **It overwrites every atlas**, so once a sheet is hand-drawn, remove its line from `tools/art/build.mjs`.
+
+`node tools/art/preview.mjs out.png 3 'heroes:torso_rivet'` makes an enlarged contact sheet.
+
+## Files
+
+| Atlas | Lit | Holds |
+| --- | --- | --- |
+| `heroes` | yes | Both divers |
+| `enemies` | yes | Machines and the boss |
+| `props` | yes | Crystals, crates, modules, pickups, pads, pipes, the cannon |
+| `terrain` | yes | Floors, walls, rubble |
+| `fx` | no | Bullets, flashes, explosions, smoke, glows |
+
+Each lit atlas is three files: `name.png`, `name_n.png` and `name.json` (Phaser JSON hash). The normal map must have the same size and layout as the color sheet. To add an atlas, list it in `src/data/atlases.json`.
+
+Fonts are `public/fonts/small`, `medium` and `big`, each a PNG and BMFont XML. They hold capitals, digits and basic punctuation.
+
+## Rules
+
+- Draw at 1:1 for a 640x360 screen. No smoothing and no partial transparency on lit sprites.
+- The camera looks down from about 54 degrees above the floor. Show the top and the south face.
+- One-pixel outline in `#0b1a24` around every actor and prop.
+- Light comes from the game. Keep painted shading soft, with a gentle highlight at the upper left.
+- Normal maps: red is right, green is up, blue is toward the viewer. Flat is `#8080ff`.
+- A `_glow` frame holds only the pixels that light themselves, such as lamps and eyes. It has the same size as its base frame and is optional.
+- `#ff2a5f` pink-red belongs to enemy bullets. Do not use it anywhere else.
+
+## Palette
+
+Ramps run dark to light. The source is `tools/art/palette.mjs`.
+
+| Ramp | Colors | Used for |
+| --- | --- | --- |
+| salt | `#6f868e` `#90a6ab` `#b7c7c7` `#d5dfdc` `#f3f6f0` | Salt floors, rubble |
+| rock | `#122a35` `#1c3d49` `#2a5560` `#3d6f78` `#5b9096` | Tunnels, walls |
+| water | `#062630` `#0c3a46` `#17606c` `#2f8f95` `#7fd0cb` | Reference for the water shader |
+| orange | `#6e2a0c` `#b84a0c` `#ee6a14` `#ff8f33` `#ffc27a` | Player 1, hazards, modules |
+| teal | `#0a3440` `#125260` `#1f7f88` `#39a9aa` `#8fdcd2` | Player 2 trim, tanks |
+| suit | `#5a6a70` `#8a9a9c` `#b9c6c2` `#dfe6de` `#ffffff` | Player 2 |
+| steel | `#26343d` `#3d4e58` `#5f727b` `#8fa2a9` `#cfdadc` | Guns, machine parts |
+| dark | `#0e1a21` `#18262e` `#26363f` `#374a54` `#526973` | Rubber, barrels |
+| rust | `#3a1a10` `#62301a` `#8f4b26` `#b56a38` `#d99a5e` | Machine hulls, cracked walls |
+| brass | `#5b3c12` `#8f6420` `#c2913a` `#e6bd62` `#fbe6a6` | Helmets, fittings |
+| glass | `#062630` `#0c3a46` `#155565` `#3c98a0` `#d9f6ee` | Visors |
+| wood | `#38261a` `#5a3d28` `#7f5a3b` `#a27a52` `#c9a478` | Crates |
+| lamp | `#ffd873` `#ffe79c` `#fff3c4` `#fffbe6` `#ffffff` | Lamps (glows) |
+| eye | `#d11f2f` `#ff3b3b` `#ff6a4d` `#ff9c70` `#ffe0c0` | Machine eyes (glows) |
+| crystal | `#2aa7a5` `#4fd0c6` `#86eadb` `#bff8ec` `#ffffff` | Crystals (glows) |
+| hot | `#d94a0a` `#ff7a1a` `#ffa63d` `#ffd873` `#fff6d0` | Molten and powered parts (glows) |
+
+## Frames
+
+`{dir}` is one of `e se s sw w nw n ne`. Frame numbers start at 0. "Anchor" is the point in the frame that touches the ground.
+
+| Frame name | Size | Count | Anchor |
+| --- | --- | --- | --- |
+| `hero1_legs_idle_{dir}_0` | 64x64 | 1 | 32, 42 |
+| `hero1_legs_walk_{dir}_{n}` | 64x64 | 8 | 32, 42 |
+| `hero1_torso_{gun}_{dir}` | 64x64 | 1 | 32, 42 |
+| `hero1_down_0` | 64x64 | 1 | 32, 42 |
+| `walker_walk_{dir}_{n}` | 56x56 | 6 | 28, 36 |
+| `turret_idle_{dir}_0` | 56x56 | 1 | 28, 36 |
+| `drill_mound_{n}`, `drill_erupt_{n}`, `drill_surface_{n}` | 64x80 | 4 each | 32, 54 |
+| `cart_roll_{e or w}_{n}` | 64x56 | 4 | 32, 36 |
+| `boss_idle_{n}`, `boss_enraged_{n}` | 144x128 | 4 each | 72, 74 |
+| `crystal_{n}` | 40x56 | 3 variants | 20, 34 |
+| `crate_0`, `pillar_0`, `target_0` | 40x56 | 1 | 20, 34 |
+| `module_{coil, lens, piston, core}` | 40x40 | 1 | 20, 27 |
+| `pickup_{rivetGun, brineCutter, charges, armor}` | 40x40 | 1 | 20, 27 |
+| `pad_{shatter, nest, flood, cart, done}` | 56x48 | 1 | 28, 28 |
+| `charge_0` | 24x32 | 1 | 12, 22 |
+| `cannon_0` | 128x80 | 1 | center |
+| `pipe_v_0` | 40x128 | 1 | center |
+| `floor_salt_{n}`, `floor_tunnel_{n}` | 32x32 | 64: an 8x8 seamless picture | tile |
+| `wall_top_{n}` | 32x32 | 16: a 4x4 seamless picture | tile |
+| `wall_face_{n}`, `wall_cracked_{n}`, `rubble_{n}` | 32x32 | 4 variants | tile |
+| `wall_edge_{mask}` | 32x32 | 1 to 7: north 1, east 2, west 4 | tile |
+
+`{gun}` is `rivet`, `cutter` or `breaker`. Player 2 uses `hero2_` with the same names. Legs and torso are separate because aim and movement are independent; recoil and bobbing move the torso in code.
+
+Anchors, frame counts and animation speeds live in `src/data/sprites.json`. Change them there if new art uses different values.
+
+Unlit effects: `bullet_{weapon}_{dir}`, `muzzle_{dir}_{0-2}`, `enemy_bullet_{0-1}`, `explosion_{0-7}`, `smoke_{0-4}`, `splash_{0-4}`, `shard_{0-3}`, `casing_{0-3}`, `scorch_{0-1}`, plus single frames `spark`, `pixel`, `glow`, `ring`, `shaft`, `shadow`, `warn`, `reticle`, `arrow`, `white`. White ones are tinted in game.

@@ -1,0 +1,22 @@
+/** Ramps run dark to light. ART_GUIDE.md documents them. */
+export const INK = '#0b1a24';
+export const RAMPS = {
+  salt: ['#6f868e', '#90a6ab', '#b7c7c7', '#d5dfdc', '#f3f6f0'],
+  rock: ['#122a35', '#1c3d49', '#2a5560', '#3d6f78', '#5b9096'],
+  water: ['#062630', '#0c3a46', '#17606c', '#2f8f95', '#7fd0cb'],
+  orange: ['#6e2a0c', '#b84a0c', '#ee6a14', '#ff8f33', '#ffc27a'],
+  teal: ['#0a3440', '#125260', '#1f7f88', '#39a9aa', '#8fdcd2'],
+  suit: ['#5a6a70', '#8a9a9c', '#b9c6c2', '#dfe6de', '#ffffff'],
+  steel: ['#26343d', '#3d4e58', '#5f727b', '#8fa2a9', '#cfdadc'],
+  dark: ['#0e1a21', '#18262e', '#26363f', '#374a54', '#526973'],
+  rust: ['#3a1a10', '#62301a', '#8f4b26', '#b56a38', '#d99a5e'],
+  brass: ['#5b3c12', '#8f6420', '#c2913a', '#e6bd62', '#fbe6a6'],
+  glass: ['#062630', '#0c3a46', '#155565', '#3c98a0', '#d9f6ee'],
+  wood: ['#38261a', '#5a3d28', '#7f5a3b', '#a27a52', '#c9a478'],
+  lamp: ['#ffd873', '#ffe79c', '#fff3c4', '#fffbe6', '#ffffff'],
+  eye: ['#d11f2f', '#ff3b3b', '#ff6a4d', '#ff9c70', '#ffe0c0'],
+  crystal: ['#2aa7a5', '#4fd0c6', '#86eadb', '#bff8ec', '#ffffff'],
+  hot: ['#d94a0a', '#ff7a1a', '#ffa63d', '#ffd873', '#fff6d0'],
+};
+/** These ramps light themselves: they are copied to the matching _glow frame. */
+export const EMISSIVE = new Set(['lamp', 'eye', 'crystal', 'hot']);
