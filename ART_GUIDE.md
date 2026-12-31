@@ -108,6 +108,7 @@ These are unlit and centered on their position. The game tints the white ones.
 | `shard_{n}` | 9x9 | 4 | yes |
 | `scorch_0`, `scorch_1` | 72x56, 40x32 | 1 | yes |
 | `glow`, `ring` | 128x128 | 1 | yes |
+| `burst_0`, `burst_1` | 372x128, 492x172 | 1 | no |
 | `shaft` | 96x192 | 1 | yes |
 | `shadow` | 48x28 | 1 | yes |
 | `warn` | 48x32 | 1 | yes |

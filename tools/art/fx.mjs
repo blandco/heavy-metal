@@ -18,6 +18,38 @@ function mask(w, h, alpha) {
   return s;
 }
 
+/** A comic-book impact star: jagged, offset ink shadow, bright rim, dotted center. */
+function comicBurst(w, h, spikes, seed) {
+  // Spikes vary in length and spacing so it looks cut by hand.
+  const points = Array.from({ length: spikes * 2 }, (_, i) => {
+    const a = ((i + (rand(i, seed) - 0.5) * 0.5) / (spikes * 2)) * Math.PI * 2;
+    const r = i % 2 ? 0.66 + rand(i, seed + 1) * 0.06 : 0.84 + rand(i, seed + 2) * 0.16;
+    return [Math.cos(a) * r * (w / 2 - 8), Math.sin(a) * r * (h / 2 - 8)];
+  });
+  const star = (inset, dx = 0, dy = 0) => {
+    const [kx, ky] = [1 - inset / (w / 2), 1 - inset / (h / 2)];
+    const p = points.map(([x, y]) => [x * kx + dx, y * ky + dy]);
+    return (x, y) => {
+      let inside = false;
+      for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+        const [[xi, yi], [xj, yj]] = [p[i], p[j]];
+        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+      return inside;
+    };
+  };
+  const core = star(13);
+  // Halftone dots shrink toward the middle, where the word sits.
+  const dots = (x, y) => {
+    if (!core(x, y)) return false;
+    const row = Math.floor(y / 5);
+    const [cx, cy] = [((x + (row & 1) * 5) % 10 + 10) % 10 - 5, ((y % 5) + 5) % 5 - 2.5];
+    return Math.hypot(cx, cy) < Math.hypot(x / (w / 2), y / (h / 2)) * 3.4 - 0.4;
+  };
+  return new Sprite(w, h).paint(star(0, 4, 5), INK).paint(star(0), '#ee6a14').paint(star(6), '#fff6d0')
+    .paint(core, '#125260').paint(dots, '#1f7f88').outline(INK);
+}
+
 export function buildFx() {
   const fx = {};
   DIRS.forEach((dir, d) => {
@@ -93,6 +125,8 @@ export function buildFx() {
   });
   fx.scorch_1 = mask(40, 32, (x, y) => (Math.hypot(x, y * 1.3) < 12 + Math.sin(Math.atan2(y, x) * 7) * 3 ? 0.45 : 0));
   fx.warn = mask(48, 32, (x, y) => { const d = Math.hypot(x / 22, y / 14); return d < 1 && d > 0.84 ? 1 : d < 1 ? 0.25 : 0; });
+  fx.burst_0 = comicBurst(372, 128, 17, 3);
+  fx.burst_1 = comicBurst(492, 172, 21, 8);
   fx.white = new Sprite(8, 8).paint(() => true, '#ffffff');
   return fx;
 }

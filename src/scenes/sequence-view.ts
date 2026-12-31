@@ -20,13 +20,22 @@ const PATHS = [
   { fromX: VIEW_W + 60, fromY: VIEW_H, x: 4, y: -18 },
 ];
 
+/** Comic-book lettering: each word lands crooked on its own burst. */
+const WORDS = [
+  { x: CX - 26, y: 212, angle: -7, scale: 1.3 },
+  { x: CX + 16, y: 286, angle: 4, scale: 1.5 },
+];
+/** Ticks for a word to slam down, then settle from its overshoot. */
+const LAND_TICKS = 5;
+const SETTLE_TICKS = 7;
+
 /** Draws the frozen HEAVY BREAKER moment from the sequence's own ticks. */
 export class SequenceView {
   private readonly shade: Phaser.GameObjects.Rectangle;
   private readonly modules: Phaser.GameObjects.Image[];
   private readonly cannon: Phaser.GameObjects.Image;
   private readonly glow: Phaser.GameObjects.Image;
-  private readonly words: Phaser.GameObjects.BitmapText[];
+  private readonly words: { burst: Phaser.GameObjects.Image; shadow: Phaser.GameObjects.BitmapText; face: Phaser.GameObjects.BitmapText }[];
   private readonly flashRect: Phaser.GameObjects.Rectangle;
   private readonly sparks: Phaser.GameObjects.Particles.ParticleEmitter;
   private flash = 0;
@@ -43,7 +52,13 @@ export class SequenceView {
       scale: { start: 1.4, end: 0.4 }, tint: [0xffe79c, 0xff8f33, 0xffffff], blendMode: 'ADD',
     });
     const [first = '', ...rest] = GAME_CONFIG.superWeaponName.split(' ');
-    this.words = [first, rest.join(' ')].map((w, i) => text(scene, CX, 214 + i * 56, 'big', w).setOrigin(0.5).setVisible(false));
+    const bursts = WORDS.map((at, i) => add.image(at.x, at.y, 'fx', `burst_${i}`).setVisible(false));
+    this.words = [first, rest.join(' ')].map((word, i) => {
+      const at = WORDS[i]!;
+      const letters = (offset: number, tint: number) =>
+        text(scene, at.x + offset, at.y + offset, 'big', word, tint).setOrigin(0.5).setAngle(at.angle).setVisible(false);
+      return { burst: bursts[i]!, shadow: letters(4, COLOR.ink), face: letters(0, COLOR.white) };
+    });
     this.flashRect = add.rectangle(CX, VIEW_H / 2, VIEW_W + 40, VIEW_H + 40, 0xfff3c4).setAlpha(0);
   }
 
@@ -53,7 +68,8 @@ export class SequenceView {
       const to = PATHS[e.index]!;
       this.hit(CX + to.x, CY + to.y, last ? 40 : 18, last ? 9 : 5, last ? 1 : 0.45);
     } else if (e.type === 'sequenceName') {
-      this.hit(CX, 214 + e.word * 56, 26, e.word ? 10 : 7, e.word ? 0.9 : 0.6);
+      const at = WORDS[e.word];
+      this.hit(at!.x, at!.y, e.word ? 44 : 30, e.word ? 10 : 7, e.word ? 0.9 : 0.6);
     }
   }
 
@@ -74,7 +90,7 @@ export class SequenceView {
     const on = sequence !== null;
     this.shade.setVisible(on);
     if (!sequence) {
-      for (const o of [this.glow, this.cannon, ...this.modules, ...this.words]) o.setVisible(false);
+      for (const o of [this.glow, this.cannon, ...this.modules, ...this.words.flatMap((w) => Object.values(w))]) o.setVisible(false);
       return;
     }
     const t = sequence.tick + alpha;
@@ -98,8 +114,18 @@ export class SequenceView {
 
     this.words.forEach((word, i) => {
       const age = t - sequence.nameTicks[i]!;
-      // Each word drops in from large to full size over a few ticks.
-      word.setVisible(age >= 0).setScale(1.25 + Math.max(0, 1 - age / 6) * 1.6).setAlpha(Math.min(1, 0.3 + age / 6) * out).setTint(COLOR.white);
+      const at = WORDS[i]!;
+      const calm = settings.reducedEffects;
+      // Slams down from large, squashes past its size, then settles.
+      const drop = calm ? 0 : Math.max(0, 1 - age / LAND_TICKS) * 1.8;
+      const after = Math.max(0, Math.min(1, (age - LAND_TICKS) / SETTLE_TICKS));
+      const punch = calm || age < LAND_TICKS ? 0 : -0.14 * Math.sin(after * Math.PI);
+      const alpha = Math.min(1, 0.3 + age / LAND_TICKS) * out;
+      for (const letters of [word.shadow, word.face]) letters.setVisible(age >= 0).setScale(at.scale * (1 + drop + punch)).setAlpha(alpha);
+      // The burst jumps out from behind as the word hits, a beat of recoil against it.
+      const grow = Math.min(1, Math.max(0, age - LAND_TICKS + 2) / 3);
+      const kick = calm ? 0 : 0.22 * (1 - after);
+      word.burst.setVisible(grow > 0).setScale(grow * (1 + kick)).setAngle(at.angle * 0.5 + (calm ? 0 : (1 - after) * (i ? 5 : -5))).setAlpha(out);
     });
   }
 }
