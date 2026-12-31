@@ -70,6 +70,7 @@ Ramps run dark to light. The source is `tools/art/palette.mjs`.
 | `turret_idle_{dir}_0` | 56x56 | 1 | 28, 36 |
 | `drill_mound_{n}`, `drill_erupt_{n}`, `drill_surface_{n}` | 64x80 | 4 each | 32, 54 |
 | `cart_roll_{e or w}_{n}` | 64x56 | 4 | 32, 36 |
+| `powder_roll_{e or s}_{n}` | 64x56 | 4 | 32, 36 |
 | `boss_idle_{n}`, `boss_enraged_{n}` | 144x128 | 4 each | 72, 74 |
 | `crystal_{n}` | 40x56 | 3 variants | 20, 34 |
 | `crate_0`, `pillar_0`, `target_0` | 40x56 | 1 | 20, 34 |
@@ -82,6 +83,7 @@ Ramps run dark to light. The source is `tools/art/palette.mjs`.
 | `floor_salt_{n}`, `floor_tunnel_{n}` | 32x32 | 64: an 8x8 seamless picture | tile |
 | `wall_top_{n}` | 32x32 | 16: a 4x4 seamless picture | tile |
 | `wall_face_{n}`, `wall_cracked_{n}`, `rubble_{n}` | 32x32 | 4 variants | tile |
+| `rail_h`, `rail_v` | 32x32 | 1 | tile |
 | `wall_edge_{mask}` | 32x32 | 1 to 7: north 1, east 2, west 4 | tile |
 
 `{gun}` is `rivet`, `cutter` or `breaker`. Player 2 uses `hero2_` with the same names. Legs and torso are separate because aim and movement are independent; recoil and bobbing move the torso in code.
@@ -114,6 +116,7 @@ These are unlit and centered on their position. The game tints the white ones.
 | `shaft` | 96x192 | 1 | yes |
 | `shadow` | 48x28 | 1 | yes |
 | `warn` | 48x32 | 1 | yes |
+| `blast` | 192x192, radius 90 | 1 | yes |
 | `white` | 8x8 | 1 | yes |
 | `spark` | 3x3 | 1 | yes |
 | `pixel` | 2x2 | 1 | yes |

@@ -50,6 +50,8 @@ const RECIPES = {
   challengeFail: arpeggio('saw', [294, 262, 208], 0.13, 0.22, 0.4),
   tick: [l('square', 1100, 1100, 0.03, 0.4)],
   warn: [l('square', 740, 740, 0.09, 0.4), l('square', 740, 740, 0.09, 0.4, { delay: 0.14 })],
+  clank: [l('noise', 4200, 2600, 0.03, 0.5), ...clang(880, 0.12, 0.5), ...clang(1310, 0.08, 0.25)],
+  fuse: [l('noise', 5200, 9000, 0.5, 0.7, { attack: 0.03, curve: 0.8 }), l('square', 980, 1500, 0.4, 0.18, { curve: 1 })],
   charge: [l('saw', 180, 620, 0.42, 0.4, { attack: 0.3, curve: 0.6 })],
   enemyShot: [l('square', 620, 190, 0.09, 0.5), l('noise', 3000, 900, 0.05, 0.35)],
   rumble: [l('noise', 260, 160, 0.6, 1.2, { attack: 0.15, curve: 1 }), l('saw', 46, 60, 0.6, 0.5, { attack: 0.15, curve: 1 })],

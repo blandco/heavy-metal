@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import enemyData from '../src/data/enemies.json';
+import bossData from '../src/data/bosses.json';
 import metalData from '../src/data/metal.json';
 import playerData from '../src/data/player.json';
 import { World } from '../src/sim/world';
@@ -33,11 +33,11 @@ describe('metal mode', () => {
     const w = metalRoom();
     w.skipToBoss();
     w.godMode = true;
-    run(w, enemyData.boss.introTicks + 2);
-    expect(w.boss!.maxHp).toBe(enemyData.boss.hp * metalData.bossHpScale);
-    w.boss!.hit(w.boss!.maxHp, true, w);
+    run(w, bossData.dredger.introTicks + 2);
+    expect(w.boss!.maxHp).toBe(bossData.dredger.hp * metalData.bossHpScale);
+    w.boss!.hit(w.boss!.maxHp, 'breaker', w);
     expect(w.boss!.beaten).toBe(true);
-    run(w, enemyData.boss.defeatTicks + 2);
+    run(w, bossData.dredger.defeatTicks + 2);
     expect(w.status).toBe('cleared');
   });
 

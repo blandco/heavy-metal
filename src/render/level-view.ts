@@ -110,10 +110,13 @@ export class LevelView {
       cell.floor.setFrame(`floor_${this.floorName(r)}_${(((r % n) + n) % n) * n + (c % n)}`);
     }
 
-    cell.over.setPosition(x, y).setVisible(wall || tile === ',');
+    const rail = tile === '=' ? 'rail_h' : tile === '|' ? 'rail_v' : null;
+    cell.over.setPosition(x, y).setVisible(wall || tile === ',' || Boolean(rail));
     cell.edge.setPosition(x, y).setVisible(false);
     if (tile === ',') {
       cell.over.setFrame(`rubble_${pick(c, r, t.variants)}`).setDepth(DEPTH.decal);
+    } else if (rail) {
+      cell.over.setFrame(rail).setDepth(DEPTH.decal);
     } else if (wall) {
       cell.over.setDepth(DEPTH.wall);
       const face = !isWall(c, r + 1);

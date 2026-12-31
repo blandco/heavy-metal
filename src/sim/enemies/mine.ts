@@ -1,55 +1,30 @@
-import data from '../data/enemies.json';
-import { TICK_SECONDS } from './constants';
-import { DIR_ANGLES, dirDelta, snapDir, wrapDir } from './directions';
-import type { Enemy, EnemyKind } from './types';
-import type { World } from './world';
+import data from '../../data/enemies.json';
+import { TICK_SECONDS } from '../constants';
+import { DIR_ANGLES, dirDelta, snapDir, wrapDir } from '../directions';
+import type { Enemy } from '../types';
+import type { World } from '../world';
+import { pick, separate, setState, shootFrom, type Behavior } from './behavior';
 
-export const enemyRadius = (kind: EnemyKind): number => data[kind].radius;
+/** Machines first met in the salt mine. */
+const underground = (e: Enemy) => e.state === 'burrow' || e.state === 'warn';
 
-export const createEnemy = (): Enemy => ({
-  id: 0, kind: 'walker', state: 'walk', timer: 0, hp: 0, maxHp: 0, dir: 2, x: 0, y: 0, prevX: 0, prevY: 0,
-  vx: 0, vy: 0, shots: 0, anim: 0, flash: 0, challenge: false,
-});
-
-export function resetEnemy(e: Enemy, id: number, kind: EnemyKind, x: number, y: number, world: World): void {
-  const hp = data[kind].hp;
-  Object.assign(e, {
-    id, kind, x, y, prevX: x, prevY: y, hp, maxHp: hp, dir: 2, vx: 0, vy: 0, shots: 0, anim: 0, flash: 0,
-    challenge: false,
-  } satisfies Partial<Enemy>);
-  if (kind === 'walker') setState(e, 'walk', pick(data.walker.walkTicks, world));
-  else if (kind === 'turret') setState(e, 'idle', data.turret.idleTicks);
-  else if (kind === 'drill') setState(e, 'burrow', pick(data.drill.burrowTicks, world));
-  else setState(e, 'idle', 0);
-}
-
-/** Bullets pass over a burrowed drill; explosions still reach it. */
-export const isUnderground = (e: Enemy) => e.kind === 'drill' && (e.state === 'burrow' || e.state === 'warn');
-
-export function touchHurts(e: Enemy): boolean {
-  return data[e.kind].contactDamage && !isUnderground(e) && e.state !== 'dig';
-}
-
-export function stepEnemy(e: Enemy, world: World): void {
-  e.prevX = e.x;
-  e.prevY = e.y;
-  if (e.flash > 0) e.flash--;
-  if (e.kind === 'walker') stepWalker(e, world);
-  else if (e.kind === 'turret') stepTurret(e, world);
-  else if (e.kind === 'drill') stepDrill(e, world);
-  else if (e.kind === 'target') e.anim++;
-  // Carts are driven by their challenge.
-}
-
-function setState(e: Enemy, state: Enemy['state'], timer: number): void {
-  e.state = state;
-  e.timer = timer;
-}
-
-const pick = ([min, max]: number[], world: World) => Math.round(min! + (max! - min!) * world.random());
+export const walker: Behavior = {
+  start: (e, world) => setState(e, 'walk', pick(data.walker.walkTicks, world)),
+  step: stepWalker,
+};
+export const turret: Behavior = { start: (e) => setState(e, 'idle', data.turret.idleTicks), step: stepTurret };
+export const drill: Behavior = {
+  start: (e, world) => setState(e, 'burrow', pick(data.drill.burrowTicks, world)),
+  step: stepDrill,
+  underground,
+  touchHurts: (e) => !underground(e) && e.state !== 'dig',
+};
+export const target: Behavior = { start: (e) => setState(e, 'idle', 0), step: (e) => void e.anim++ };
+/** Driven by its challenge. */
+export const cart: Behavior = { start: (e) => setState(e, 'idle', 0), step: () => undefined };
 
 function stepWalker(e: Enemy, world: World): void {
-  const target = world.nearestPlayer(e.x, e.y);
+  const target = world.targetFor(e);
   if (!target) return;
   const dx = target.x - e.x;
   const dy = target.y - e.y;
@@ -61,7 +36,7 @@ function stepWalker(e: Enemy, world: World): void {
     e.x += Math.cos(angle) * speed;
     e.y += Math.sin(angle) * speed;
     e.dir = snapDir(Math.cos(angle), Math.sin(angle), e.dir);
-    separate(e, world);
+    separate(e, data.walker.spacing, world);
     world.level.resolveCircle(e, data.walker.radius);
     e.anim += Math.hypot(e.x - e.prevX, e.y - e.prevY);
     if (--e.timer <= 0 && world.inView(e.x, e.y, -10)) {
@@ -77,23 +52,9 @@ function stepWalker(e: Enemy, world: World): void {
   }
 }
 
-function separate(e: Enemy, world: World): void {
-  for (let i = 0; i < world.enemies.count; i++) {
-    const o = world.enemies.items[i]!;
-    if (o === e || o.kind !== 'walker') continue;
-    const dx = e.x - o.x;
-    const dy = e.y - o.y;
-    const d = Math.hypot(dx, dy);
-    if (d > 0 && d < data.walker.spacing) {
-      e.x += (dx / d) * 0.6;
-      e.y += (dy / d) * 0.6;
-    }
-  }
-}
-
 function stepTurret(e: Enemy, world: World): void {
   const cfg = data.turret;
-  const target = world.nearestPlayer(e.x, e.y);
+  const target = world.targetFor(e);
   if (!target || !world.inView(e.x, e.y, 0)) return;
   const dx = target.x - e.x;
   const dy = target.y - e.y;
@@ -126,7 +87,7 @@ function stepDrill(e: Enemy, world: World): void {
   e.anim++;
   e.timer--;
   if (e.state === 'burrow') {
-    const target = world.nearestPlayer(e.x, e.y);
+    const target = world.targetFor(e);
     if (!target) return;
     const dx = target.x - e.x;
     const dy = target.y - e.y;
@@ -151,11 +112,4 @@ function stepDrill(e: Enemy, world: World): void {
   } else {
     setState(e, 'burrow', pick(cfg.burrowTicks, world));
   }
-}
-
-function shootFrom(e: Enemy, angle: number, reach: number, speed: number, world: World): void {
-  const x = e.x + Math.cos(angle) * reach;
-  const y = e.y + Math.sin(angle) * reach;
-  world.shootEnemyBullet(x, y, angle, speed);
-  world.events.push({ type: 'enemyShot', x, y });
 }

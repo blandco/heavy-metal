@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import challenges from '../src/data/challenges.json';
+import bossData from '../src/data/bosses.json';
 import enemyData from '../src/data/enemies.json';
 import { eventsOf, room, run } from './helpers';
 import type { World } from '../src/sim/world';
@@ -176,9 +177,9 @@ describe('boss', () => {
     const w = room();
     w.godMode = true;
     w.skipToBoss();
-    run(w, enemyData.boss.introTicks + 2);
-    w.boss!.hit(99999, false, w);
-    run(w, enemyData.boss.defeatTicks);
+    run(w, bossData.dredger.introTicks + 2);
+    w.boss!.hit(99999, 'shot', w);
+    run(w, bossData.dredger.defeatTicks);
     expect(w.status).toBe('cleared');
     expect(w.bonus!.total).toBeGreaterThan(0);
   });
@@ -187,16 +188,16 @@ describe('boss', () => {
     const w = room();
     w.skipToBoss();
     w.godMode = true;
-    run(w, enemyData.boss.introTicks + 2);
+    run(w, bossData.dredger.introTicks + 2);
     w.godMode = false;
     const p = w.players[0]!;
     Object.assign(p, { lives: 1, armor: 1, invulnerable: 0 });
     w.continuesLeft = 0;
     w.spawnEnemy('walker', p.x + 20, p.y, false);
-    w.boss!.hit(99999, false, w);
+    w.boss!.hit(99999, 'shot', w);
     expect(w.enemies.count).toBe(0);
     expect(w.addPlayer()).toBeNull();
-    for (let i = 0; i < enemyData.boss.defeatTicks; i++) {
+    for (let i = 0; i < bossData.dredger.defeatTicks; i++) {
       p.invulnerable = 0;
       w.shootEnemyBullet(p.x, p.y, 0, 1);
       run(w, 1);

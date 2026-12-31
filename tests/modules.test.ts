@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import modulesData from '../src/data/modules.json';
-import enemyData from '../src/data/enemies.json';
+import bossData from '../src/data/bosses.json';
 import { MODULE_IDS, ModuleSet } from '../src/sim/modules';
 import { World } from '../src/sim/world';
 import { eventsOf, room, roomData, run } from './helpers';
@@ -95,7 +95,7 @@ describe('HEAVY BREAKER', () => {
     const w = room();
     w.skipToBoss();
     w.godMode = true;
-    run(w, enemyData.boss.introTicks + 5);
+    run(w, bossData.dredger.introTicks + 5);
     w.godMode = false;
     w.grantAllModules();
     while (w.sequence) w.step([null]);
@@ -122,20 +122,20 @@ describe('HEAVY BREAKER', () => {
   it('hurts the boss up to its cap and cannot finish it', () => {
     const w = room();
     w.skipToBoss();
-    run(w, enemyData.boss.introTicks + 5);
+    run(w, bossData.dredger.introTicks + 5);
     const boss = w.boss!;
     w.breaker = { owner: 0, ticksLeft: 1200, bossDamage: 0 };
-    for (let i = 0; i < 500; i++) boss.hit(90, true, w);
+    for (let i = 0; i < 500; i++) boss.hit(90, 'breaker', w);
     expect(boss.hp).toBeCloseTo(boss.maxHp * (1 - modulesData.bossDamageCapFraction));
     boss.hp = 50;
     w.breaker.bossDamage = 0;
-    for (let i = 0; i < 50; i++) boss.hit(90, true, w);
+    for (let i = 0; i < 50; i++) boss.hit(90, 'breaker', w);
     expect(boss.hp).toBe(1);
     // Shots still flying when the weapon runs out do nothing either.
     w.breaker = null;
-    boss.hit(90, true, w);
+    boss.hit(90, 'breaker', w);
     expect(boss.hp).toBe(1);
-    boss.hit(10, false, w);
+    boss.hit(10, 'shot', w);
     expect(boss.state).toBe('defeated');
     expect(eventsOf(w, 'bossDefeated')).toHaveLength(1);
   });
@@ -147,10 +147,10 @@ describe('finishing the set at the boss', () => {
     w.skipToBoss();
     w.godMode = true;
     for (const id of held) w.collectModule(id, 0, 0, 0);
-    run(w, enemyData.boss.introTicks + 5);
+    run(w, bossData.dredger.introTicks + 5);
     return w;
   };
-  const chip = (w: ReturnType<typeof arena>, toShare: number) => w.boss!.hit(w.boss!.hp - w.boss!.maxHp * toShare, false, w);
+  const chip = (w: ReturnType<typeof arena>, toShare: number) => w.boss!.hit(w.boss!.hp - w.boss!.maxHp * toShare, 'shot', w);
 
   it('with two modules, the boss gives up the other two and the weapon fires', () => {
     const w = arena(['coil', 'piston']);

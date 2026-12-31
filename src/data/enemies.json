@@ -14,11 +14,8 @@
   },
   "target": { "hp": 10, "radius": 13, "speed": 0, "points": 50, "contactDamage": false },
   "cart": { "hp": 110, "radius": 19, "speed": 135, "points": 500, "contactDamage": false },
-  "boss": {
-    "name": "The Brine Dredger",
-    "hp": 2600, "halfWidth": 58, "halfHeight": 38, "points": 10000, "contactDamage": true,
-    "homeY": 78, "introTicks": 130, "restTicks": 50, "defeatTicks": 170, "enrageFraction": 0.5,
-    "sweep": { "ticks": 270, "intervalTicks": 9, "enragedIntervalTicks": 7, "bulletSpeed": 118, "enragedBulletSpeed": 140, "arms": 3, "armSpread": 0.62, "swing": 0.95, "aimedShotTicks": 48, "driftRange": 150 },
-    "charge": { "trackTicks": 40, "trackMaxTicks": 130, "trackSpeed": 4, "lockTicks": 26, "speed": 430, "stopY": 268, "stuckTicks": 55, "returnTicks": 80, "ringBullets": 14, "bulletSpeed": 110, "enragedRepeats": 2 }
+  "powder": {
+    "hp": 25, "radius": 17, "speed": 58, "points": 50, "contactDamage": false,
+    "fuseTicks": 34, "chainFuseTicks": 11, "blastRadius": 88, "blastDamage": 170
   }
 }

@@ -125,6 +125,12 @@ export function buildFx() {
   });
   fx.scorch_1 = mask(40, 32, (x, y) => (Math.hypot(x, y * 1.3) < 12 + Math.sin(Math.atan2(y, x) * 7) * 3 ? 0.45 : 0));
   fx.warn = mask(48, 32, (x, y) => { const d = Math.hypot(x / 22, y / 14); return d < 1 && d > 0.84 ? 1 : d < 1 ? 0.25 : 0; });
+  // A true circle on the floor, dashed: everything inside is about to be hit.
+  fx.blast = mask(192, 192, (x, y) => {
+    const d = Math.hypot(x, y);
+    if (d > 90) return 0;
+    return d > 87 ? (Math.floor(((Math.atan2(y, x) + Math.PI) / (Math.PI * 2)) * 32) % 2 ? 1 : 0.35) : 0.1;
+  });
   fx.burst_0 = comicBurst(372, 128, 17, 3);
   fx.burst_1 = comicBurst(492, 172, 21, 8);
   const hot = ['#8a1408', '#ffa63d', '#1a0b0a', '#6e1a0c'];

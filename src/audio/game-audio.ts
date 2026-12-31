@@ -41,8 +41,10 @@ export class GameAudio {
         else a.play('breakerShot', { pan, volume: world.metal ? 0.45 : 0.8, rate: vary });
         break;
       case 'enemyHit': case 'tileHit': a.play('hit', { pan, volume: 0.35, rate: vary }); break;
-      case 'enemyKilled': a.play(e.kind === 'target' ? 'shatter' : 'explosion', { pan, volume: 0.75, rate: vary }); break;
-      case 'explosion': a.play('explosion', { pan, rate: 0.85 }); break;
+      case 'shotBlocked': a.play('clank', { pan, volume: 0.4, rate: vary }); break;
+      case 'fuseLit': a.play('fuse', { pan, volume: 0.6 }); break;
+      case 'enemyKilled': if (e.kind !== 'powder') a.play(e.kind === 'target' ? 'shatter' : 'explosion', { pan, volume: 0.75, rate: vary }); break;
+      case 'explosion': a.play(e.radius > 80 ? 'bigExplosion' : 'explosion', { pan, rate: e.radius > 80 ? 1.25 : 0.85, volume: 0.9 }); break;
       case 'tileBroken': a.play(e.tile === 'c' ? 'shatter' : 'crumble', { pan, volume: 0.7, rate: vary }); break;
       case 'enemyShot': a.play('enemyShot', { pan, volume: 0.45, rate: vary }); break;
       case 'enemyCharge': a.play('charge', { pan, volume: 0.25 }); break;

@@ -47,9 +47,9 @@ export interface ClearBonus {
   total: number;
 }
 
-export function clearBonus(livesLeft: number, seconds: number): ClearBonus {
+export function clearBonus(livesLeft: number, seconds: number, par = data.parSeconds): ClearBonus {
   const clear = data.clearPoints;
   const lives = livesLeft * data.lifePoints;
-  const time = Math.max(0, Math.floor(data.parSeconds - seconds)) * data.pointsPerSecondUnderPar;
+  const time = Math.max(0, Math.floor(par - seconds)) * data.pointsPerSecondUnderPar;
   return { clear, lives, time, total: clear + lives + time };
 }

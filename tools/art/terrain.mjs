@@ -1,6 +1,6 @@
 import { Sprite, hex } from './lib.mjs';
 import { RAMPS } from './palette.mjs';
-import { encodeNormal, newSet } from './sdf.mjs';
+import { addModel, box, encodeNormal, newSet } from './sdf.mjs';
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16 - 0.5);
 
@@ -75,6 +75,15 @@ function slice(set, name, big, across) {
   }
 }
 
+/** Track pieces, drawn over any floor. Every tileset needs them. */
+export function addRails(set) {
+  const track = [
+    ...[-12, -1, 10].map((x) => box('wood', x, 0, 0.6, 2.6, 13, 0.8, 0.4)),
+    ...[-8, 8].flatMap((y) => [box('steel', 0, y, 2, 20, 1.3, 1.3, 0.4)]),
+  ];
+  for (const [name, yaw] of [['rail_h', 0], ['rail_v', Math.PI / 2]]) addModel(set, name, track, { w: 32, h: 32, yaw, wear: 0.2 });
+}
+
 export function buildTerrain() {
   const set = newSet();
   const S = 256;
@@ -128,6 +137,7 @@ export function buildTerrain() {
     for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) if (rubble.color.alpha(x, y) && !rubble.normal.alpha(x, y)) rubble.normal.set(x, y, [128, 128, 255, 255]);
     set.normal[`rubble_${v}`] = rubble.normal;
   }
+  addRails(set);
   // Rims where a wall top meets open floor. Bits: 1 north, 2 east, 4 west.
   for (let mask = 1; mask < 8; mask++) {
     const s = new Sprite(32, 32);

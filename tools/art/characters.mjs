@@ -163,6 +163,21 @@ function cart(spin) {
   return shapes;
 }
 
+/** A low iron tub stacked with blasting charges. */
+function powderCart(spin) {
+  const shapes = [
+    box('dark', 0, 0, 11, 18, 12, 5.5, 2), box('steel', 0, 0, 16, 18.6, 12.6, 1.4, 0.8), box('orange', 0, 12.4, 11, 7, 0.7, 2.6, 0.3), box('orange', 18.4, 0, 11, 0.7, 6, 2.6, 0.3),
+    ...[-10, 0, 10].flatMap((x) => [-5, 5].map((y) => rod('orange', [x, y, 15], [x, y, 24], 4))),
+    ...[-10, 0, 10].map((x) => ring('steel', x, 5, 20, 4.2, 0.9)),
+    ball('hot', 0, 0, 29, 3), rod('brass', [-10, 0, 26], [10, 0, 26], 1.1),
+  ];
+  for (const x of [-12, 12]) for (const y of [-12, 12]) {
+    const a = spin * Math.PI * 2;
+    shapes.push(tube('steel', [x, y - 1.6, 5], [x, y + 1.6, 5], 5), ball('brass', x + Math.cos(a) * 3, y + Math.sign(y) * 1.8, 5 + Math.sin(a) * 3, 1.2));
+  }
+  return shapes;
+}
+
 /** The Brine Dredger: tracked hull, armored cab and a spinning bucket wheel on its south face. */
 function dredger(spin, enraged) {
   const eye = enraged ? 'hot' : 'eye';
@@ -208,6 +223,7 @@ export function buildEnemies() {
     addModel(set, `drill_erupt_${f}`, drill((f + 1) / 5, f / 4), tall);
     addModel(set, `drill_mound_${f}`, mound(f), tall);
     for (const [dir, yaw] of [['e', 0], ['w', Math.PI]]) addModel(set, `cart_roll_${dir}_${f}`, cart(f / 4), { w: 64, h: 56, ox: 32, oy: 36, yaw, wear: 0.18 });
+    for (const [dir, yaw] of [['e', 0], ['s', Math.PI / 2]]) addModel(set, `powder_roll_${dir}_${f}`, powderCart(f / 4), { w: 64, h: 56, ox: 32, oy: 36, yaw, wear: 0.18 });
     addModel(set, `boss_idle_${f}`, dredger(f / 4, false), { w: 144, h: 128, ox: 72, oy: 74, wear: 0.18 });
     addModel(set, `boss_enraged_${f}`, dredger(f / 4, true), { w: 144, h: 128, ox: 72, oy: 74, wear: 0.18 });
   }

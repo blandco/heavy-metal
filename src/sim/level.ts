@@ -1,16 +1,32 @@
 import scenery from '../data/scenery.json';
+import type { BossId } from './bosses';
+import type { ChallengeKind } from './challenges';
+import type { EnemyKind, PickupKind } from './types';
 
 export const TILE = 32;
 
-export type ChallengeKind = 'shatter' | 'nest' | 'flood' | 'cart';
-
 export interface LevelData {
   name: string;
+  /** Look: tiles, light and liquid. A key of themes.json. */
+  theme?: string;
+  boss?: string;
+  music?: { level: string; boss: string };
+  /** Which challenge each pad digit starts. */
+  pads?: Record<string, string>;
+  /** Shown once the shaft is cleared. */
+  outro?: string;
+  parSeconds?: number;
   /** Rows are counted from the bottom, where the players start. */
   zones: { fromRow: number; floor: string; ambient: string; lamps: number }[];
-  waves: { row: number; kind: string; cols: number[] }[];
+  waves: { row: number; kind: string; cols: number[]; pack?: number }[];
   /** Top row first, 20 characters each. */
   rows: string[];
+}
+
+/** A level's text fields, checked against what the game actually has. */
+export interface LevelPlan {
+  boss: BossId;
+  pads: Record<string, ChallengeKind>;
 }
 
 export interface Placement {
@@ -24,12 +40,21 @@ const TILES: Record<string, { solid: boolean; hp: number | null; heavy?: boolean
   '.': { solid: false, hp: null },
   '~': { solid: false, hp: null },
   ',': { solid: false, hp: null },
+  '=': { solid: false, hp: null },
+  '|': { solid: false, hp: null },
   '#': { solid: true, hp: null },
   ...Object.fromEntries(Object.entries(scenery.tiles).map(([char, t]) => [char, { solid: true, ...t }])),
 };
 
-/** Letters that place something on an ordinary floor tile. */
-const ENTITY_CHARS = 'WTDrbdh1234';
+type Entity = { enemy: EnemyKind; tile?: string } | { pickup: PickupKind; tile?: string } | { pad: true; tile?: string };
+
+/** Letters that place something, and the tile left under it (plain floor unless given). */
+export const ENTITIES: Record<string, Entity> = {
+  W: { enemy: 'walker' }, T: { enemy: 'turret' }, D: { enemy: 'drill' },
+  x: { enemy: 'powder' }, X: { enemy: 'powder', tile: '=' }, V: { enemy: 'powder', tile: '|' },
+  r: { pickup: 'rivetGun' }, b: { pickup: 'brineCutter' }, d: { pickup: 'charges' }, h: { pickup: 'armor' },
+  1: { pad: true }, 2: { pad: true }, 3: { pad: true }, 4: { pad: true },
+};
 
 /** Tile grid plus the things placed on it. "," is rubble left by destroyed scenery. */
 export class Level {
@@ -52,9 +77,10 @@ export class Level {
     data.rows.forEach((row, r) => {
       if (row.length !== this.cols) throw new Error(`Level row ${r} has ${row.length} tiles, not ${this.cols}`);
       [...row].forEach((char, c) => {
-        if (ENTITY_CHARS.includes(char)) {
+        const entity = ENTITIES[char];
+        if (entity) {
           this.placements.push({ char, x: (c + 0.5) * TILE, y: (r + 0.5) * TILE });
-          this.tiles.push('.');
+          this.tiles.push(entity.tile ?? '.');
         } else {
           if (!TILES[char]) throw new Error(`Unknown tile "${char}" at row ${r}, column ${c}`);
           this.tiles.push(char);
@@ -75,6 +101,11 @@ export class Level {
 
   solidAt(col: number, row: number): boolean {
     return TILES[this.tileAt(col, row)]!.solid;
+  }
+
+  /** Open floor that is safe to stand on. */
+  safeAt(col: number, row: number): boolean {
+    return !this.solidAt(col, row);
   }
 
   solidAtPoint(x: number, y: number): boolean {

@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { GAME_CONFIG } from '../config/game.config';
-import challengeData from '../data/challenges.json';
 import modulesData from '../data/modules.json';
 import playerData from '../data/player.json';
 import sprites from '../data/sprites.json';
@@ -8,7 +7,6 @@ import scoring from '../data/scoring.json';
 import { LIFT } from '../render/depth';
 import type { WorldView } from '../render/world-view';
 import { settings } from '../settings';
-import { BOSS_NAME } from '../sim/boss';
 import { DIR_VECTORS } from '../sim/directions';
 import { MODULE_IDS, type ModuleId } from '../sim/modules';
 import type { SimEvent } from '../sim/types';
@@ -76,7 +74,7 @@ export class HudScene extends Phaser.Scene {
     this.bannerSub = text(this, VIEW_W / 2, 72, 'small', '').setOrigin(0.5, 0);
     this.toastBack = this.add.rectangle(VIEW_W / 2, VIEW_H - 53, 10, 17, COLOR.ink, 0.75);
     this.toast = text(this, VIEW_W / 2, VIEW_H - 58, 'small', '', COLOR.orange).setOrigin(0.5, 0);
-    this.bossName = text(this, VIEW_W / 2, VIEW_H - 52, 'small', BOSS_NAME, COLOR.white).setOrigin(0.5, 0).setVisible(false);
+    this.bossName = text(this, VIEW_W / 2, VIEW_H - 52, 'small', '', COLOR.white).setOrigin(0.5, 0).setVisible(false);
     this.big = text(this, VIEW_W / 2, 128, 'big', '').setOrigin(0.5, 0);
     this.bigSub = text(this, VIEW_W / 2, 184, 'medium', '').setOrigin(0.5, 0);
     this.timers = MODULE_IDS.map(() => text(this, 0, 0, 'small', '', COLOR.orange).setOrigin(0.5));
@@ -97,7 +95,7 @@ export class HudScene extends Phaser.Scene {
     if (e.type === 'moduleCollected') this.showToast(`${e.module} module: ${modulesData.perks[e.module].label}`);
     else if (e.type === 'moduleDropped') this.showToast(`${e.module} dropped: grab it`);
     else if (e.type === 'bossDroppedModule') this.showToast(`${e.module} knocked loose: grab it`);
-    else if (e.type === 'bossArrived' && this.world.bossHasModules) this.showToast('Hit the Dredger to knock loose the missing modules', 5);
+    else if (e.type === 'bossArrived' && this.world.bossHasModules) this.showToast(`Hit ${this.world.boss!.stats.short} to knock loose the missing modules`, 5);
     else if (e.type === 'moduleExpired') this.showToast(`${e.module} lost`);
     else if (e.type === 'partnerPulled') this.showToast(`P${e.player + 1} pulled along: stay together`);
     else if (e.type === 'challengeFailed') this.showToast('Challenge failed: the pad will reset');
@@ -215,13 +213,10 @@ export class HudScene extends Phaser.Scene {
     this.banner.setVisible(on);
     this.bannerSub.setVisible(on);
     if (!c.active || !on) return;
-    const total = challengeData[c.active.kind].ticks;
     this.banner.setText(c.title);
-    this.bar(VIEW_W / 2 - 60, 63, 120, c.ticksLeft / total, c.ticksLeft < 180 ? COLOR.red : COLOR.teal, 4);
-    if (c.active.kind === 'flood') {
-      const outside = c.grace < challengeData.flood.graceTicks - 5;
-      this.bannerSub.setText(outside ? 'GET BACK IN THE RING' : '').setTint(COLOR.red);
-    } else this.bannerSub.setText(c.active.kind === 'cart' ? '' : `${c.remaining} LEFT`).setTint(COLOR.white);
+    this.bar(VIEW_W / 2 - 60, 63, 120, c.timeLeft, c.ticksLeft < 180 ? COLOR.red : COLOR.teal, 4);
+    const { text: line, urgent } = c.status;
+    this.bannerSub.setText(line).setTint(urgent ? COLOR.red : COLOR.white);
   }
 
   private drawBoss(): void {
@@ -229,7 +224,7 @@ export class HudScene extends Phaser.Scene {
     const on = Boolean(boss?.fighting);
     this.bossName.setVisible(on);
     if (!boss || !on) return;
-    this.bossName.setY(VIEW_H - 24);
+    this.bossName.setY(VIEW_H - 24).setText(boss.stats.name.toUpperCase());
     this.bar(VIEW_W / 2 - 130, VIEW_H - 13, 260, boss.hp / boss.maxHp, boss.enraged ? COLOR.red : COLOR.orange, 6);
   }
 
@@ -249,7 +244,7 @@ export class HudScene extends Phaser.Scene {
   private drawArrow(dt: number): void {
     const { world } = this;
     const waiting = world.camY === this.lastCamY && world.status === 'playing' && !world.challenges.active && !world.boss
-      && !world.sequence && world.enemies.count === 0;
+      && !world.sequence && !world.enemies.items.some((e, i) => i < world.enemies.count && e.kind !== 'powder');
     this.lastCamY = world.camY;
     this.idle = waiting ? this.idle + dt : 0;
     this.arrow.setVisible(this.idle > IDLE_SECONDS && Math.floor(this.time_ * 3) % 2 === 0);

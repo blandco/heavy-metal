@@ -3,7 +3,6 @@ import { LIFT } from '../render/depth';
 import type { WorldView } from '../render/world-view';
 import type { HudScene } from '../scenes/hud-scene';
 import { settings } from '../settings';
-import { BOSS_HALF_HEIGHT, BOSS_HALF_WIDTH } from '../sim/boss';
 import { enemyRadius, isUnderground } from '../sim/enemies';
 import { MODULE_IDS } from '../sim/modules';
 import type { Moving } from '../sim/types';
@@ -99,6 +98,9 @@ export class DebugPanel {
       const b = w.enemyBullets.items[i]!;
       g.strokeCircle(at(b)[0], at(b)[1] - LIFT, b.radius);
     }
-    if (w.boss) g.strokeRect(w.boss.x - BOSS_HALF_WIDTH, w.boss.y - BOSS_HALF_HEIGHT - LIFT, BOSS_HALF_WIDTH * 2, BOSS_HALF_HEIGHT * 2);
+    if (w.boss) {
+      const { halfWidth, halfHeight } = w.boss.stats;
+      g.strokeRect(w.boss.x - halfWidth, w.boss.y - halfHeight - LIFT, halfWidth * 2, halfHeight * 2);
+    }
   }
 }

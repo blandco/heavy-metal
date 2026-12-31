@@ -1,94 +1,24 @@
-import data from '../data/enemies.json';
-import modules from '../data/modules.json';
-import { TICK_SECONDS } from './constants';
-import { applyDamage, breakerBossDamage } from './damage';
-import type { Moving } from './types';
-import type { World } from './world';
+import data from '../../data/bosses.json';
+import { TICK_SECONDS } from '../constants';
+import type { World } from '../world';
+import { Boss } from './boss';
 
-const cfg = data.boss;
+const cfg = data.dredger;
 const MIN_X = 80;
 const MAX_X = 560;
-export const BOSS_NAME = cfg.name;
-export const BOSS_HALF_WIDTH = cfg.halfWidth;
-export const BOSS_HALF_HEIGHT = cfg.halfHeight;
-
-export type BossState =
-  | 'intro' | 'sweep' | 'rest' | 'track' | 'lock' | 'charge' | 'stuck' | 'return' | 'defeated' | 'gone';
 
 /** Attack 1 sweeps rotating bullet arms; attack 2 lines up and charges down the arena. */
-export class Boss implements Moving {
-  x = 320;
-  y = -70;
-  prevX = 320;
-  prevY = -70;
-  hp: number;
-  readonly maxHp: number;
-  state: BossState = 'intro';
-  timer = cfg.introTicks;
-  anim = 0;
-  flash = 0;
+export class Dredger extends Boss {
   private sweepPhase = 0;
   private chargesLeft = 0;
   private side: -1 | 1 = 1;
   private nextAttack: 'sweep' | 'charge' = 'sweep';
 
   constructor(hpScale = 1) {
-    this.hp = this.maxHp = cfg.hp * hpScale;
+    super(cfg, hpScale);
   }
 
-  get enraged(): boolean {
-    return this.hp < this.maxHp * cfg.enrageFraction;
-  }
-
-  get fighting(): boolean {
-    return this.state !== 'intro' && this.state !== 'defeated' && this.state !== 'gone';
-  }
-
-  /** Beaten: nothing in the arena can hurt anyone from here on. */
-  get beaten(): boolean {
-    return this.state === 'defeated' || this.state === 'gone';
-  }
-
-  overlaps(x: number, y: number, radius: number): boolean {
-    const dx = Math.max(0, Math.abs(x - this.x) - cfg.halfWidth);
-    const dy = Math.max(0, Math.abs(y - this.y) - cfg.halfHeight);
-    return dx * dx + dy * dy <= radius * radius;
-  }
-
-  /** Returns the damage dealt. */
-  hit(amount: number, fromBreaker: boolean, world: World): number {
-    if (!this.fighting) return 0;
-    let landed = amount;
-    // Metal mode has no other gun, so there the weapon may finish the job.
-    if (fromBreaker && !world.metal) {
-      if (!world.breaker) return 0;
-      const cap = this.maxHp * modules.bossDamageCapFraction;
-      landed = breakerBossDamage(this.hp, amount, world.breaker.bossDamage, cap);
-      world.breaker.bossDamage += landed;
-    }
-    const before = this.hp;
-    const { dealt, killed } = applyDamage(this, landed);
-    if (dealt > 0) this.flash = 3;
-    if (killed) {
-      this.setState('defeated', cfg.defeatTicks);
-      world.score.kill(cfg.points);
-      world.clearArena();
-      world.events.push({ type: 'bossDefeated', x: this.x, y: this.y });
-    } else {
-      for (const share of modules.bossDrops.atHealth) {
-        const mark = this.maxHp * share;
-        if (before > mark && this.hp <= mark) world.dropMissingModule(this.x, this.y + 110);
-      }
-    }
-    return dealt;
-  }
-
-  step(world: World): void {
-    this.prevX = this.x;
-    this.prevY = this.y;
-    this.anim++;
-    if (this.flash > 0) this.flash--;
-    this.timer--;
+  protected act(world: World): void {
     switch (this.state) {
       case 'intro':
         this.y += (cfg.homeY - this.y) * 0.035;
@@ -137,14 +67,7 @@ export class Boss implements Moving {
           else this.setState('rest', cfg.restTicks);
         }
         break;
-      case 'defeated':
-        if (this.timer <= 0) {
-          this.state = 'gone';
-          world.finishLevel();
-        }
-        break;
-      case 'gone':
-        break;
+      default: break;
     }
   }
 
@@ -185,10 +108,5 @@ export class Boss implements Moving {
       world.shootEnemyBullet(this.x + Math.cos(angle) * 48, this.y + Math.sin(angle) * 36, angle, s.bulletSpeed);
     }
     if (this.timer <= 0) this.setState('rest', cfg.restTicks);
-  }
-
-  private setState(state: BossState, timer: number): void {
-    this.state = state;
-    this.timer = timer;
   }
 }

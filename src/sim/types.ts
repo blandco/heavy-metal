@@ -1,3 +1,4 @@
+import type enemyData from '../data/enemies.json';
 import type { ModuleId } from './modules';
 
 export interface PlayerInput {
@@ -73,8 +74,10 @@ export interface Charge extends Moving {
   fuse: number;
 }
 
-export type EnemyKind = 'walker' | 'turret' | 'drill' | 'target' | 'cart';
-export type EnemyState = 'walk' | 'aim' | 'idle' | 'charge' | 'burst' | 'burrow' | 'warn' | 'surface' | 'dig';
+/** Every machine with stats in enemies.json. */
+export type EnemyKind = keyof typeof enemyData;
+export type EnemyState =
+  | 'walk' | 'aim' | 'idle' | 'charge' | 'burst' | 'burrow' | 'warn' | 'surface' | 'dig' | 'roll' | 'fuse';
 
 export interface Enemy extends Moving {
   id: number;
@@ -114,8 +117,12 @@ export type SimEvent =
   | { type: 'enemyKilled'; x: number; y: number; kind: EnemyKind; points: number }
   | { type: 'enemyShot'; x: number; y: number }
   | { type: 'enemyCharge'; x: number; y: number }
+  /** A powder cart is about to blow. */
+  | { type: 'fuseLit'; x: number; y: number }
   | { type: 'drillWarn'; x: number; y: number }
   | { type: 'drillErupt'; x: number; y: number }
+  /** A shield or armor stopped a player's shot. */
+  | { type: 'shotBlocked'; x: number; y: number; dir: number }
   | { type: 'bulletCancelled'; x: number; y: number }
   | { type: 'chargeThrown'; x: number; y: number }
   | { type: 'explosion'; x: number; y: number; radius: number }

@@ -1,4 +1,3 @@
-import challengeData from '../data/challenges.json';
 import enemyData from '../data/enemies.json';
 import metalData from '../data/metal.json';
 import modulesData from '../data/modules.json';
@@ -6,13 +5,16 @@ import playerData from '../data/player.json';
 import scenery from '../data/scenery.json';
 import scoring from '../data/scoring.json';
 import weapons from '../data/weapons.json';
-import { Boss } from './boss';
+import type { Boss } from './bosses';
 import { Challenges } from './challenges';
 import { TICK_RATE, TICK_SECONDS } from './constants';
 import { applyDamage, blastDamage, hitPlayer } from './damage';
 import { DIR_ANGLES, DIR_VECTORS, wrapDir } from './directions';
-import { createEnemy, enemyRadius, isUnderground, resetEnemy, stepEnemy, touchHurts } from './enemies';
-import { Level, TILE, type LevelData } from './level';
+import { BEHAVIORS, createEnemy, enemyRadius, isUnderground, resetEnemy, stepEnemy, touchHurts } from './enemies';
+import type { DamageSource } from './enemies/behavior';
+import { ENTITIES, Level, TILE, type LevelData, type LevelPlan } from './level';
+import { planLevel } from './plan';
+import { BOSSES } from './bosses';
 import { MODULE_IDS, ModuleSet, type ModuleId } from './modules';
 import { Pool } from './pool';
 import { createRng } from './rng';
@@ -43,6 +45,14 @@ export interface Breaker {
   bossDamage: number;
 }
 
+/** What a team takes down to the next shaft. */
+export interface Carry {
+  score: number;
+  continuesLeft: number;
+  modules: ModuleId[];
+  players: { lives: number; charges: number; weapon: Player['weapon']; out: boolean }[];
+}
+
 const point = () => ({ x: 0, y: 0, prevX: 0, prevY: 0 });
 
 /** All game rules. Knows nothing about Phaser, sound or the clock. */
@@ -56,7 +66,7 @@ export class World {
     pierce: false, hitIds: [],
   }));
   readonly enemyBullets = new Pool<EnemyBullet>(320, () => ({ ...point(), vx: 0, vy: 0, radius: ENEMY_BULLET_RADIUS, age: 0 }));
-  readonly enemies = new Pool<Enemy>(48, createEnemy);
+  readonly enemies = new Pool<Enemy>(64, createEnemy);
   readonly charges = new Pool<Charge>(12, () => ({ ...point(), vx: 0, vy: 0, fuse: 0 }));
   readonly pickups = new Pool<Pickup & { homing: boolean }>(48, () => ({
     x: 0, y: 0, kind: 'charges', ticksLeft: 0, age: 0, homing: false,
@@ -83,6 +93,7 @@ export class World {
   /** Read by the renderer and audio, which then empty it. */
   readonly events: SimEvent[] = [];
 
+  readonly plan: LevelPlan;
   private readonly rng: () => number;
   private nextEnemyId = 1;
   private blockedTicks = 0;
@@ -90,30 +101,51 @@ export class World {
   private readonly spawns: { kind: EnemyKind; x: number; y: number }[] = [];
   private readonly waves: LevelData['waves'];
 
-  constructor(data: LevelData, playerCount = 1, seed = 1, mode: Mode = 'normal') {
+  constructor(data: LevelData, playerCount = 1, seed = 1, mode: Mode = 'normal', carry?: Carry) {
     this.metal = mode === 'metal';
     this.continuesLeft = this.metal ? metalData.continues : playerData.continues;
     this.rng = createRng(seed);
     this.level = new Level(data);
+    this.plan = planLevel(data);
     this.camY = this.prevCamY = this.level.height - VIEW_H;
     // Every wave comes back a few rows later, first from the other side.
     const echoes = this.metal ? metalData.echoRows.flatMap((after, i) =>
       data.waves.map((w) => ({ ...w, row: w.row + after, cols: i % 2 ? w.cols : w.cols.map((c) => this.level.cols - 1 - c) }))) : [];
     this.waves = [...data.waves, ...echoes].sort((a, b) => a.row - b.row);
-    const enemyByChar: Record<string, EnemyKind> = { W: 'walker', T: 'turret', D: 'drill' };
-    const pickupByChar: Record<string, PickupKind> = { r: 'rivetGun', b: 'brineCutter', d: 'charges', h: 'armor' };
     for (const p of this.level.placements) {
-      const enemy = enemyByChar[p.char];
-      const pickup = pickupByChar[p.char];
-      if (enemy) this.spawns.push({ kind: enemy, x: p.x, y: p.y });
-      else if (pickup) {
-        // Nobody needs a smaller gun in metal mode.
-        if (!this.metal || pickup === 'charges' || pickup === 'armor') this.dropPickup(pickup, p.x, p.y);
-      }
-      else this.challenges.addPad(p.char, p.x, p.y);
+      const entity = ENTITIES[p.char]!;
+      if ('enemy' in entity) this.spawns.push({ kind: entity.enemy, x: p.x, y: p.y });
+      else if ('pad' in entity) this.challenges.addPad(this.plan.pads[p.char]!, p.x, p.y);
+      // Nobody needs a smaller gun in metal mode.
+      else if (!this.metal || !(entity.pickup in weapons)) this.dropPickup(entity.pickup, p.x, p.y);
     }
     this.spawns.sort((a, b) => b.y - a.y);
-    for (let i = 0; i < playerCount; i++) this.addPlayer();
+    for (let i = 0; i < (carry?.players.length ?? playerCount); i++) this.addPlayer();
+    if (carry) this.unpack(carry);
+  }
+
+  /** What the team keeps when it rides down to the next shaft. */
+  pack(): Carry {
+    return {
+      score: this.score.value, continuesLeft: this.continuesLeft, modules: MODULE_IDS.filter((id) => this.modules.has(id)),
+      players: this.players.map((p) => ({ lives: p.lives, charges: p.charges, weapon: p.weapon, out: p.state === 'out' })),
+    };
+  }
+
+  private unpack(carry: Carry): void {
+    this.score.value = carry.score;
+    this.continuesLeft = carry.continuesLeft;
+    for (const id of carry.modules) this.modules.add(id);
+    carry.players.forEach((saved, i) => {
+      const p = this.players[i]!;
+      p.charges = Math.max(saved.charges, playerData.chargeStock);
+      p.weapon = saved.weapon;
+      p.lives = saved.lives;
+      if (!saved.out) return;
+      // The lift brings a fallen partner back with one life, except where one life is the point.
+      if (this.metal) p.state = 'out';
+      else p.lives = 1;
+    });
   }
 
   random(): number {
@@ -145,6 +177,11 @@ export class World {
     return best;
   }
 
+  /** Who a machine goes for. */
+  targetFor(e: Enemy): { x: number; y: number } | null {
+    return this.nearestPlayer(e.x, e.y);
+  }
+
   /** Uses one continue to bring back every player who is out. */
   continueGame(): boolean {
     if (this.status !== 'continue') return false;
@@ -168,7 +205,7 @@ export class World {
   }
 
   private revive(p: Player): void {
-    p.lives = playerData.lives;
+    p.lives = this.metal ? metalData.lives : playerData.lives;
     this.placePlayer(p);
   }
 
@@ -198,12 +235,44 @@ export class World {
       for (let c = 0; c < this.level.cols; c++) {
         const cx = (c + 0.5) * TILE;
         const cy = (r + 0.5) * TILE;
-        if (this.level.solidAt(c, r) || cy > this.camY + VIEW_H - 16) continue;
+        if (!this.level.safeAt(c, r) || cy > this.camY + VIEW_H - 16) continue;
         const d = Math.hypot(cx - x, cy - y);
         if (d < bestDistance) [best, bestDistance] = [{ x: cx, y: cy }, d];
       }
     }
     return best;
+  }
+
+  /**
+   * Well-spaced floor in view that can be walked to from a point. Relaxes the
+   * spacing if the room is cramped, so it nearly always returns every spot.
+   */
+  openSpots(from: { x: number; y: number }, count: number, spacing: number, away = 60): { x: number; y: number }[] {
+    const top = Math.ceil((this.camY + 24) / TILE);
+    const bottom = Math.floor((this.camY + VIEW_H - 24) / TILE) - 1;
+    const { cols } = this.level;
+    const start = Math.floor(from.y / TILE) * cols + Math.floor(from.x / TILE);
+    const queue = [start];
+    const seen = new Set(queue);
+    for (const at of queue) {
+      const [c, r] = [at % cols, Math.floor(at / cols)];
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const next = (r + dr) * cols + c + dc;
+        if (r + dr < top || r + dr > bottom || seen.has(next) || !this.level.safeAt(c + dc, r + dr)) continue;
+        seen.add(next);
+        queue.push(next);
+      }
+    }
+    const open = queue.map((at) => ({ x: ((at % cols) + 0.5) * TILE, y: (Math.floor(at / cols) + 0.5) * TILE }))
+      .filter((s) => Math.hypot(s.x - from.x, s.y - from.y) > away);
+    const spots: { x: number; y: number }[] = [];
+    for (let gap = spacing; spots.length < count && gap > 20; gap -= 20) {
+      for (let tries = 0; spots.length < count && tries < 200 && open.length > 0; tries++) {
+        const s = open[Math.floor(this.rng() * open.length)]!;
+        if (spots.every((o) => Math.hypot(o.x - s.x, o.y - s.y) > gap)) spots.push(s);
+      }
+    }
+    return spots;
   }
 
   /** X position of the open column nearest to x, at height y. */
@@ -246,7 +315,8 @@ export class World {
     this.stepSpawns();
     this.stepBullets();
     this.stepCharges();
-    for (let i = this.enemies.count - 1; i >= 0; i--) this.stepEnemyAt(i);
+    // A blast can remove several machines at once, so the index may run past the end.
+    for (let i = this.enemies.count - 1; i >= 0; i--) if (i < this.enemies.count) this.stepEnemyAt(i);
     this.boss?.step(this);
     // Clearing the level ends the tick, so nothing can overturn the win.
     if (this.status !== 'playing') return;
@@ -311,7 +381,7 @@ export class World {
 
   private summonBoss(): void {
     if (this.boss) return;
-    this.boss = new Boss(this.metal ? metalData.bossHpScale : 1);
+    this.boss = BOSSES[this.plan.boss](this.metal ? metalData.bossHpScale : 1);
     this.events.push({ type: 'bossArrived' });
   }
 
@@ -325,7 +395,8 @@ export class World {
       const wave = this.waves.shift()!;
       for (const col of wave.cols) {
         const y = wave.kind === 'drill' ? this.camY + 60 : this.camY - 18;
-        this.spawnEnemy(wave.kind as EnemyKind, this.freeColumnNear((col + 0.5) * TILE, y), y, false);
+        const x = this.freeColumnNear((col + 0.5) * TILE, y);
+        for (let i = 0; i < (wave.pack ?? 1); i++) this.spawnEnemy(wave.kind as EnemyKind, x + (i % 2 ? 9 : -9) * Math.min(1, i), y - i * 7, false);
       }
     }
   }
@@ -397,6 +468,7 @@ export class World {
     const r = playerData.radius;
     p.x += p.vx * TICK_SECONDS;
     p.y += p.vy * TICK_SECONDS;
+    this.pushFromCarts(p);
     this.level.resolveCircle(p, r);
     this.boss?.fighting && this.pushFromBoss(p);
     p.x = Math.min(VIEW_W - r, Math.max(r, p.x));
@@ -404,6 +476,19 @@ export class World {
 
     if (wet && Math.hypot(p.vx, p.vy) > 30 && (this.tick + p.id * 7) % 14 === 0) {
       this.events.push({ type: 'splash', x: p.x, y: p.y + 10, big: false });
+    }
+  }
+
+  /** Powder carts are solid: they shove a player aside but don't hurt until they blow. */
+  private pushFromCarts(p: Player): void {
+    for (let i = 0; i < this.enemies.count; i++) {
+      const e = this.enemies.items[i]!;
+      if (e.kind !== 'powder') continue;
+      const reach = playerData.radius + enemyRadius('powder') - 4;
+      const d = Math.hypot(p.x - e.x, p.y - e.y);
+      if (d >= reach) continue;
+      p.x += (d > 0 ? (p.x - e.x) / d : 0) * (reach - d);
+      p.y += (d > 0 ? (p.y - e.y) / d : 1) * (reach - d);
     }
   }
 
@@ -494,13 +579,17 @@ export class World {
       const e = this.enemies.items[i]!;
       if (isUnderground(e) || !this.inView(e.x, e.y, 4) || b.hitIds.includes(e.id)) continue;
       if (Math.hypot(e.x - b.x, e.y - b.y) > enemyRadius(e.kind) + b.radius) continue;
-      this.hurtEnemy(i, b.damage);
+      if (b.kind !== 'heavyBreaker' && BEHAVIORS[e.kind].blocks?.(e, b.prevX, b.prevY)) {
+        this.events.push({ type: 'shotBlocked', x: b.x, y: b.y, dir: b.dir });
+        return true;
+      }
+      this.hurtEnemy(i, b.damage, b.kind === 'heavyBreaker' ? 'breaker' : 'shot');
       if (!b.pierce) return true;
       b.hitIds.push(e.id);
     }
     const boss = this.boss;
     if (boss?.fighting && !b.hitIds.includes(0) && boss.overlaps(b.x, b.y, b.radius)) {
-      boss.hit(b.damage, b.kind === 'heavyBreaker', this);
+      boss.hit(b.damage, b.kind === 'heavyBreaker' ? 'breaker' : 'shot', this);
       this.events.push({ type: 'enemyHit', x: b.x, y: b.y });
       if (!b.pierce) return true;
       b.hitIds.push(0);
@@ -508,17 +597,40 @@ export class World {
     return false;
   }
 
-  private hurtEnemy(index: number, damage: number): void {
+  private hurtEnemy(index: number, damage: number, source: DamageSource): void {
     const e = this.enemies.items[index]!;
+    const rules = BEHAVIORS[e.kind];
+    if (rules.onlyHurtBy && rules.onlyHurtBy !== source) {
+      this.events.push({ type: 'shotBlocked', x: e.x, y: e.y, dir: 6 });
+      return;
+    }
     const { killed } = applyDamage(e, damage);
     e.flash = 3;
-    if (!killed) {
+    if (!killed || rules.onDeath?.(e, this, source)) {
       this.events.push({ type: 'enemyHit', x: e.x, y: e.y });
       return;
     }
-    const points = this.score.kill(enemyData[e.kind].points);
+    this.removeEnemy(e, this.score.kill(enemyData[e.kind].points));
+  }
+
+  private removeEnemy(e: Enemy, points: number): void {
     this.events.push({ type: 'enemyKilled', x: e.x, y: e.y, kind: e.kind, points });
-    this.enemies.release(index);
+    this.enemies.release(this.enemies.items.indexOf(e));
+  }
+
+  /** A machine blows itself up, hurting everyone near it. */
+  detonate(e: Enemy, radius: number, damage: number): void {
+    const { x, y } = e;
+    this.removeEnemy(e, this.score.kill(enemyData[e.kind].points));
+    this.explode(x, y, radius, damage, 'cart');
+    this.burnPlayers(x, y, radius);
+  }
+
+  /** Hurts every player within a radius. */
+  burnPlayers(x: number, y: number, radius: number): void {
+    for (const p of this.players) {
+      if (p.state === 'active' && Math.hypot(p.x - x, p.y - y) < radius + playerData.hurtRadius) this.hurtPlayer(p);
+    }
   }
 
   private stepCharges(): void {
@@ -533,19 +645,19 @@ export class World {
       else [c.x, c.y] = [nx, ny];
       if (--c.fuse > 0) continue;
       this.charges.release(i);
-      this.explode(c.x, c.y, cfg.blastRadius, cfg.damage);
+      this.explode(c.x, c.y, cfg.blastRadius, cfg.damage, 'charge');
     }
   }
 
-  private explode(x: number, y: number, radius: number, damage: number): void {
+  private explode(x: number, y: number, radius: number, damage: number, source: DamageSource): void {
     this.events.push({ type: 'explosion', x, y, radius });
     for (let i = this.enemies.count - 1; i >= 0; i--) {
       const e = this.enemies.items[i]!;
       const d = Math.max(0, Math.hypot(e.x - x, e.y - y) - enemyRadius(e.kind));
       const amount = blastDamage(d, radius, damage);
-      if (amount > 0) this.hurtEnemy(i, amount);
+      if (amount > 0) this.hurtEnemy(i, amount, source);
     }
-    if (this.boss?.overlaps(x, y, radius)) this.boss.hit(damage, false, this);
+    if (this.boss?.overlaps(x, y, radius)) this.boss.hit(damage, source, this);
     this.damageTilesNear(x, y, radius, damage);
     this.cancelBulletsNear(x, y, radius);
   }
@@ -653,7 +765,7 @@ export class World {
   private stepEnemyAt(index: number): void {
     const e = this.enemies.items[index]!;
     stepEnemy(e, this);
-    if (e.y > this.camY + VIEW_H + 48 && !e.challenge) this.enemies.release(index);
+    if (this.enemies.items[index] === e && index < this.enemies.count && e.y > this.camY + VIEW_H + 48 && !e.challenge) this.enemies.release(index);
   }
 
   private touchPlayers(): void {
@@ -665,7 +777,7 @@ export class World {
         const e = this.enemies.items[i]!;
         if (!touchHurts(e) || Math.hypot(e.x - p.x, e.y - p.y) > enemyRadius(e.kind) + r - 4) continue;
         // The breaker's wielder simply runs machines over.
-        if (this.breaker?.owner === p.id) this.hurtEnemy(i, modulesData.blastDamage);
+        if (this.breaker?.owner === p.id) this.hurtEnemy(i, modulesData.blastDamage, 'breaker');
         else touched = true;
       }
       if (touched) this.hurtPlayer(p);
@@ -712,7 +824,7 @@ export class World {
     this.status = 'cleared';
     // The best survivor counts, so a late second player adds no free points.
     const lives = Math.max(0, ...this.players.map((p) => p.lives));
-    this.bonus = clearBonus(lives, this.tick / TICK_RATE);
+    this.bonus = clearBonus(lives, this.tick / TICK_RATE, this.level.data.parSeconds);
     this.score.add(this.bonus.total);
     this.events.push({ type: 'levelCleared' });
   }
@@ -859,9 +971,9 @@ export class World {
     this.damageTilesNear(x, y, modulesData.blastTileRadius, modulesData.blastDamage);
     for (let i = this.enemies.count - 1; i >= 0; i--) {
       const e = this.enemies.items[i]!;
-      if (this.inView(e.x, e.y, 0)) this.hurtEnemy(i, modulesData.blastDamage);
+      if (this.inView(e.x, e.y, 0)) this.hurtEnemy(i, modulesData.blastDamage, 'breaker');
     }
-    this.boss?.hit(modulesData.blastDamage, true, this);
+    this.boss?.hit(modulesData.blastDamage, 'breaker', this);
     this.events.push({ type: 'breakerBlast', x, y });
   }
 
@@ -877,5 +989,3 @@ export class World {
 }
 
 export const isModule = (kind: PickupKind): kind is ModuleId => (MODULE_IDS as string[]).includes(kind);
-export const CHALLENGE_MODULES = Object.fromEntries(
-  (['shatter', 'nest', 'flood', 'cart'] as const).map((k) => [k, challengeData[k].module as ModuleId]));

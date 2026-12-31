@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import enemyData from '../data/enemies.json';
 import { DIR_ANGLES, DIR_VECTORS } from '../sim/directions';
 import type { SimEvent } from '../sim/types';
 import { VIEW_H, type World } from '../sim/world';
@@ -12,6 +13,8 @@ import { LevelView } from './level-view';
 import { LightRig } from './lights';
 import { WaterView } from './water';
 
+/** Radius of the ring drawn in the "blast" frame. */
+const BLAST_FRAME_RADIUS = 90;
 const TILE_TINT: Record<string, number> = { c: 0x86eadb, k: 0xa27a52, p: 0xb7c7c7, '%': 0x8f4b26 };
 
 /** Everything that draws one World. Used by the game, the title screen and the art test room. */
@@ -41,7 +44,7 @@ export class WorldView {
     this.actors = new ActorsView(scene, world);
     this.effects = new Effects(scene);
     this.atmosphere = new Atmosphere(scene);
-    this.warnings = Array.from({ length: 8 }, () =>
+    this.warnings = Array.from({ length: 20 }, () =>
       scene.add.image(0, 0, 'fx', 'warn').setDepth(DEPTH.groundFx).setTint(0xff8f33).setVisible(false));
     this.hot = world.metal;
     this.flood = scene.add.image(0, 0, 'fx', 'ring').setDepth(DEPTH.groundFx).setTint(0xffd873).setVisible(false);
@@ -92,13 +95,21 @@ export class WorldView {
 
   private drawWarnings(): void {
     const { geysers, ring } = this.world.challenges;
-    this.warnings.forEach((image, i) => {
-      const g = geysers[i];
-      image.setVisible(Boolean(g));
-      if (!g) return;
-      image.setPosition(g.x, g.y).setScale(0.6 + g.timer / 70).setAlpha(settings.reducedEffects || Math.floor(g.timer / 5) % 2 ? 1 : 0.55);
-      this.rig.add(g.x, g.y, 70, 0xff8f33, 0.8, 2);
-    });
+    let used = 0;
+    /** Marks a spot that is about to be dangerous. */
+    const mark = (x: number, y: number, scale: number, timer: number, frame = 'warn') => {
+      const image = this.warnings[used++];
+      if (!image) return;
+      image.setFrame(frame).setVisible(true).setPosition(Math.round(x), Math.round(y)).setScale(scale).setAlpha(settings.reducedEffects || Math.floor(timer / 5) % 2 ? 1 : 0.55);
+      this.rig.add(x, y, 70, 0xff8f33, 0.8, 2);
+    };
+    for (const g of geysers) mark(g.x, g.y, 0.6 + g.timer / 70, g.timer);
+    const { enemies } = this.world;
+    for (let i = 0; i < enemies.count; i++) {
+      const e = enemies.items[i]!;
+      if (e.kind === 'powder' && e.state === 'fuse') mark(e.x, e.y, enemyData.powder.blastRadius / BLAST_FRAME_RADIUS, e.timer, 'blast');
+    }
+    for (; used < this.warnings.length; used++) this.warnings[used]!.setVisible(false);
     this.flood.setVisible(Boolean(ring));
     if (ring) {
       this.flood.setPosition(Math.round(ring.x), Math.round(ring.y)).setScale(ring.radius / 60);
@@ -135,13 +146,15 @@ export class WorldView {
           fx.shards(e.x, e.y, 10, 0x86eadb);
           fx.flash(e.x, e.y, 140, 0x4fd0c6, 1.5, 0.35);
           fx.shockwave(e.x, e.y, 0.5, 0x4fd0c6, 0.3);
-        } else fx.explosion(e.x, e.y, e.kind === 'cart' ? 1.4 : e.kind === 'walker' ? 0.85 : 1);
+        } else if (e.kind !== 'powder') fx.explosion(e.x, e.y, e.kind === 'cart' ? 1.4 : e.kind === 'walker' ? 0.85 : 1);
         break;
       case 'explosion':
-        fx.explosion(e.x, e.y, 1.35);
+        fx.explosion(e.x, e.y, e.radius > 80 ? 1.9 : 1.35);
         fx.shockwave(e.x, e.y, e.radius / 62, 0xffa63d, 0.28);
         this.water.ripple(e.x, e.y, 90);
         break;
+      case 'shotBlocked': fx.sparks(e.x, e.y, DIR_ANGLES[e.dir]! + Math.PI, 0.9, 5, 0xcfdadc); break;
+      case 'fuseLit': fx.sparks(e.x, e.y, 0, Math.PI, 12, 0xffd873); break;
       case 'enemyShot': fx.puff(e.x, e.y, 0xff5a86); break;
       case 'drillWarn': fx.saltSpray(e.x, e.y, 6); fx.shake(1); break;
       case 'drillErupt':
