@@ -27,6 +27,7 @@ export class LevelView {
   private readonly cells: Cell[][];
   private readonly shownRow: number[] = new Array<number>(ROWS).fill(-1);
   private version = -1;
+  private quality = settings.quality;
 
   constructor(scene: Phaser.Scene, private readonly level: Level) {
     const image = (atlas: string, frame: string, depth: number) =>
@@ -38,7 +39,7 @@ export class LevelView {
         edge: image('terrain', 'wall_edge_1', DEPTH.wall + 0.1).setPipeline('Light2D'),
         prop: image('props', 'crate_0', DEPTH.actors).setPipeline('Light2D').setOrigin(...pair(sprites.tileProp.origin)),
         glow: image('props', 'crystal_0_glow', DEPTH.actors).setOrigin(...pair(sprites.tileProp.origin)).setAlpha(0.55),
-        mirror: image('props', 'crystal_0', DEPTH.reflection).setFlipY(true).setAlpha(0.35)
+        mirror: image('props', 'crystal_0', DEPTH.reflection).setFlipY(true).setAlpha(0.22)
           .setOrigin(0.5, 1 - sprites.tileProp.origin[1]!),
       })));
   }
@@ -62,7 +63,8 @@ export class LevelView {
 
   update(camY: number, rig: LightRig, time: number): void {
     const first = Math.floor(camY / TILE) - 1;
-    const changed = this.version !== this.level.version;
+    const changed = this.version !== this.level.version || this.quality !== settings.quality;
+    this.quality = settings.quality;
     this.version = this.level.version;
     for (let row = first; row < first + ROWS; row++) {
       const slot = ((row % ROWS) + ROWS) % ROWS;
@@ -83,11 +85,6 @@ export class LevelView {
         rig.add((c + 0.5) * TILE, y - 6, 92, CRYSTAL_LIGHT, 0.75 * pulse, 0.6 + pick(c, row, 10) / 40);
       }
     }
-  }
-
-  /** Forces a full repaint, for when a setting changes. */
-  invalidate(): void {
-    this.version = -1;
   }
 
   private floorName(row: number): string {

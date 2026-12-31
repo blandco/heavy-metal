@@ -2,8 +2,9 @@
 export const DEPTH = {
   floor: 0,
   decal: 2,
-  reflection: 4,
-  water: 5,
+  water: 4,
+  /** Faint, on top of the water. */
+  reflection: 5,
   wall: 6,
   pad: 8,
   groundFx: 9,

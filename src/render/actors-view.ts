@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import playerData from '../data/player.json';
+import enemyData from '../data/enemies.json';
 import sprites from '../data/sprites.json';
+import weapons from '../data/weapons.json';
 import { DIR_NAMES, DIR_VECTORS, dirDelta, snapDir, wrapDir } from '../sim/directions';
 import { isUnderground } from '../sim/enemies';
 import type { BulletKind, Enemy, Moving, Player } from '../sim/types';
@@ -12,9 +14,14 @@ import type { LightRig } from './lights';
 
 const LAMP = 0xffe9b0;
 const FLASH_SECONDS = 0.06;
+/** The boss is big and hit constantly, so it flashes at most about twice a second. */
+const BOSS_FLASH_GAP = 0.45;
 const RECOIL_PIXELS = 3;
 const TORSO: Record<BulletKind, string> = { rivetGun: 'rivet', brineCutter: 'cutter', heavyBreaker: 'breaker' };
 const MODULE_LIGHT = 0xffb45a;
+
+/** A fast wave from -1 to 1 for warnings. Held steady with reduced effects, so nothing strobes. */
+const flicker = (radians: number) => (settings.reducedEffects ? 0 : Math.sin(radians));
 
 const lerp = (m: Moving, alpha: number) => ({
   x: Math.round(m.prevX + (m.x - m.prevX) * alpha),
@@ -39,7 +46,7 @@ class ActorSprite {
   private readonly shadow: Phaser.GameObjects.Image | null;
   private readonly mirror: Phaser.GameObjects.Image;
 
-  constructor(scene: Phaser.Scene, private readonly atlas: string, origin: number[], hasShadow = true) {
+  constructor(scene: Phaser.Scene, private atlas: string, origin: number[], hasShadow = true) {
     const [ox, oy] = origin as [number, number];
     this.body = scene.add.image(0, 0, atlas).setOrigin(ox, oy).setPipeline('Light2D').setVisible(false);
     this.glow = scene.add.image(0, 0, atlas).setOrigin(ox, oy).setVisible(false);
@@ -47,9 +54,13 @@ class ActorSprite {
     this.shadow = hasShadow ? scene.add.image(0, 0, 'fx', 'shadow').setTint(0x0b1a24).setAlpha(0.38).setVisible(false) : null;
   }
 
-  /** Enemy slots are reused by machines with different frame sizes. */
-  setOrigin(origin: number[]): void {
+  /** Enemy slots are reused by machines with different sheets and frame sizes. */
+  use(atlas: string, origin: number[]): void {
     const [ox, oy] = origin as [number, number];
+    if (atlas !== this.atlas) {
+      this.atlas = atlas;
+      for (const o of [this.body, this.glow, this.mirror]) o.setTexture(atlas);
+    }
     this.body.setOrigin(ox, oy);
     this.glow.setOrigin(ox, oy);
     this.mirror.setOrigin(ox, 1 - oy);
@@ -64,7 +75,7 @@ class ActorSprite {
   } = {}): void {
     const alpha = o.alpha ?? 1;
     this.body.setVisible(true).setFrame(frame).setPosition(x, y).setDepth(depth).setAlpha(alpha);
-    if (o.flash) this.body.setTintFill(0xffffff);
+    if (o.flash && !settings.reducedEffects) this.body.setTintFill(0xffffff);
     else this.body.clearTint();
     const hasGlow = (o.glow ?? 0) > 0 && this.body.scene.textures.get(this.atlas).has(`${frame}_glow`);
     this.glow.setVisible(hasGlow);
@@ -73,7 +84,7 @@ class ActorSprite {
     const reflect = Boolean(o.wet) && QUALITY[settings.quality].reflections;
     this.mirror.setVisible(reflect);
     // Reflections sway a pixel or two with the water.
-    if (reflect) this.mirror.setFrame(frame).setPosition(x + Math.round(Math.sin((o.time ?? 0) * 3 + y * 0.1)), y + 6).setAlpha(0.4 * alpha);
+    if (reflect) this.mirror.setFrame(frame).setPosition(x + Math.round(Math.sin((o.time ?? 0) * 3 + y * 0.1)), y + 6).setAlpha(0.24 * alpha);
   }
 }
 
@@ -128,7 +139,7 @@ export class PlayerView {
     const walkFrame = this.stepLegs(p, f);
     // Blink during the grace period after a hit.
     const blink = p.invulnerable > 0 && !breaker && Math.floor(p.invulnerable / 4) % 2 === 0;
-    const alpha = blink ? 0.35 : 1;
+    const alpha = !blink ? 1 : settings.reducedEffects ? 0.8 : 0.35;
     const sink = p.inWater ? 4 : 0;
     this.legs.show(`${hero}_legs_${walkFrame}`, x, y + sink, depth, { wet: p.inWater, alpha: p.inWater ? 0.45 * alpha : alpha, time: f.time });
 
@@ -143,7 +154,7 @@ export class PlayerView {
     const my = y + aim.y * playerData.muzzleForward + aim.x * playerData.muzzleSide;
     this.muzzle.setVisible(this.flash > 0);
     if (this.flash > 0) {
-      const step = Math.min(2, Math.floor((1 - this.flash / FLASH_SECONDS) * 3));
+      const step = Math.min(sprites.fx.muzzle - 1, Math.floor((1 - this.flash / FLASH_SECONDS) * sprites.fx.muzzle));
       this.muzzle.setFrame(muzzleFrame(p.aim, step)).setPosition(Math.round(mx), Math.round(my) - LIFT)
         .setDepth(aim.y < -0.1 ? depth - 0.001 : depth + 0.01).setScale(breaker ? 1.8 : 1);
       f.rig.add(mx, my, breaker ? 200 : 125, breaker ? 0xff8f33 : 0xffc27a, settings.reducedEffects ? 0.6 : 1.3, 4);
@@ -244,37 +255,39 @@ export class ActorsView {
     const flash = e.flash > 0;
     const dir = DIR_NAMES[e.dir]!;
     if (e.kind === 'walker') {
-      sprite.setOrigin(sprites.walker.origin);
+      sprite.use('enemies', sprites.walker.origin);
       const { walkFrames, pixelsPerFrame } = sprites.walker;
       const aiming = e.state === 'aim';
-      const pulse = aiming ? 0.6 + Math.sin(f.time * 32) * 0.4 : 0.55;
+      const pulse = aiming ? 0.6 + flicker(f.time * 32) * 0.4 : 0.55;
       sprite.show(`walker_walk_${dir}_${Math.floor(e.anim / pixelsPerFrame) % walkFrames}`, x, y, depth, { glow: pulse, wet, flash, time: f.time });
       f.rig.add(x, y - 8, aiming ? 80 : 46, 0xff3b3b, aiming ? 0.9 : 0.45, aiming ? 2 : 0.4);
     } else if (e.kind === 'turret') {
-      sprite.setOrigin(sprites.turret.origin);
+      sprite.use('enemies', sprites.turret.origin);
       const hot = e.state === 'charge' || e.state === 'burst';
-      sprite.show(`turret_idle_${dir}_0`, x, y, depth, { glow: hot ? 0.6 + Math.sin(f.time * 36) * 0.4 : 0.35, flash, shadow: 0 });
+      sprite.show(`turret_idle_${dir}_0`, x, y, depth, { glow: hot ? 0.6 + flicker(f.time * 36) * 0.4 : 0.35, flash, shadow: 0 });
       f.rig.add(x, y - 10, hot ? 105 : 50, 0xff3b3b, hot ? 1.1 : 0.4, hot ? 2 : 0.4);
     } else if (e.kind === 'drill') {
-      sprite.setOrigin(sprites.drill.origin);
-      const n = sprites.drill.frames;
-      const spin = Math.floor(e.anim / 3) % n;
+      sprite.use('enemies', sprites.drill.origin);
+      const { frames: n, spinTicks, idleTicks, riseTicks } = sprites.drill;
+      const spin = Math.floor(e.anim / spinTicks) % n;
+      const surfaced = enemyData.drill.surfaceTicks - e.timer;
       if (isUnderground(e)) {
         const warn = e.state === 'warn';
-        sprite.show(`drill_mound_${Math.floor(e.anim / (warn ? 3 : 8)) % n}`, x + (warn ? (e.anim % 4 < 2 ? 1 : -1) : 0), y, DEPTH.groundFx + 0.5, { shadow: 0 });
+        sprite.show(`drill_mound_${Math.floor(e.anim / (warn ? spinTicks : idleTicks)) % n}`, x + (warn && !settings.reducedEffects ? (e.anim % 4 < 2 ? 1 : -1) : 0), y, DEPTH.groundFx + 0.5, { shadow: 0 });
         if (warn) f.rig.add(x, y, 70, 0xff7a1a, 0.9, 2);
       } else {
         // The last quarter second above ground plays the rise in reverse.
-        const rise = e.state === 'dig' ? Math.min(n - 1, Math.floor(e.timer / 6)) : 105 - e.timer < 8 ? Math.floor((105 - e.timer) / 2) : -1;
+        const rise = e.state === 'dig' ? Math.min(n - 1, Math.floor(e.timer / 6)) : surfaced < n * riseTicks ? Math.floor(surfaced / riseTicks) : -1;
         sprite.show(rise >= 0 ? `drill_erupt_${rise}` : `drill_surface_${spin}`, x, y, depth, { glow: 0.8, flash, shadow: 0 });
         f.rig.add(x, y - 10, 70, 0xff5a2a, 0.6, 1);
       }
     } else if (e.kind === 'cart') {
-      sprite.setOrigin(sprites.cart.origin);
-      sprite.show(`cart_roll_${dir}_${Math.floor(e.anim / 3) % sprites.cart.frames}`, x, y, depth, { glow: 0.9, flash });
+      sprite.use('enemies', sprites.cart.origin);
+      sprite.show(`cart_roll_${DIR_VECTORS[e.dir]!.x < 0 ? 'w' : 'e'}_${Math.floor(e.anim / sprites.cart.frameTicks) % sprites.cart.frames}`, x, y, depth, { glow: 0.9, flash });
       f.rig.add(x, y - 8, 110, 0x86eadb, 0.9, 3);
     } else {
-      sprite.setOrigin(sprites.tileProp.origin);
+      // Crystal targets live with the other scenery.
+      sprite.use('props', sprites.tileProp.origin);
       sprite.show('target_0', x, y, depth, { glow: 0.7 + Math.sin(f.time * 9 + e.id) * 0.3, flash });
       f.rig.add(x, y - 6, 80, 0x86eadb, 0.9, 2);
     }
@@ -288,11 +301,11 @@ export class ActorsView {
     }
     const { x, y } = lerp(boss, f.alpha);
     const shaking = boss.state === 'lock' || boss.state === 'defeated';
-    const jitter = shaking && !f.world.sequence ? (Math.floor(f.time * 40) % 2 ? 1 : -1) : 0;
-    const fast = boss.state === 'charge' || boss.state === 'lock' ? 2 : 5;
+    const jitter = shaking && !f.world.sequence && !settings.reducedEffects ? (Math.floor(f.time * 40) % 2 ? 1 : -1) : 0;
+    const fast = boss.state === 'charge' || boss.state === 'lock' ? sprites.boss.fastFrameTicks : sprites.boss.frameTicks;
     const frame = Math.floor(boss.anim / fast) % sprites.boss.frames;
     this.boss.show(`boss_${boss.enraged ? 'enraged' : 'idle'}_${frame}`, x + jitter, y, actorDepth(y + 30, f.camY), {
-      glow: boss.state === 'lock' ? 1 : 0.75, flash: boss.flash > 0, shadow: 3,
+      glow: boss.state === 'lock' ? 1 : 0.75, flash: boss.flash > 0 && f.time % BOSS_FLASH_GAP < FLASH_SECONDS, shadow: 3,
     });
     const hot = boss.enraged || boss.state === 'lock';
     f.rig.add(x, y + 34, 210, hot ? 0xff5a1a : 0xff9a4d, hot ? 1.25 : 0.8, 7);
@@ -316,9 +329,9 @@ export class ActorsView {
       if (i >= charges.count) return;
       const c = charges.items[i]!;
       const { x, y } = lerp(c, f.alpha);
-      const hop = Math.sin((c.fuse / 34) * Math.PI) * 18;
+      const hop = Math.sin((c.fuse / weapons.depthCharge.fuseTicks) * Math.PI) * 18;
       image.setPosition(x, Math.round(y - hop)).setDepth(actorDepth(y, f.camY));
-      f.rig.add(x, y - hop, 60, 0xff7a1a, c.fuse % 8 < 4 ? 0.9 : 0.4, 2);
+      f.rig.add(x, y - hop, 60, 0xff7a1a, settings.reducedEffects || c.fuse % 8 < 4 ? 0.9 : 0.4, 2);
     });
   }
 
@@ -329,7 +342,7 @@ export class ActorsView {
       const shine = this.shine[i]!;
       // Expiring pickups blink faster as time runs out.
       const left = item.ticksLeft;
-      const hidden = i >= count || item.y < f.camY - 30 || (left < 180 && Math.floor(left / (left < 80 ? 4 : 8)) % 2 === 0);
+      const hidden = i >= count || item.y < f.camY - 30 || (left < 180 && Math.floor(left / (settings.reducedEffects ? 20 : left < 80 ? 5 : 10)) % 2 === 0);
       shine.setVisible(!hidden);
       if (hidden) {
         sprite.hide();

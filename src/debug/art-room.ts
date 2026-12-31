@@ -24,6 +24,7 @@ let ambient = 0.3;
 /** A playable room with every light and effect on a button. */
 class StageScene extends Phaser.Scene {
   world!: World;
+  flooded = false;
   private view!: WorldView;
   private hud!: HudScene;
   private stepper = new FixedStepper();
@@ -69,6 +70,7 @@ class StageScene extends Phaser.Scene {
     const alpha = this.stepper.advance(delta, () => {
       const p = world.players[0]!;
       world.step([services.input.sample('keyboard', p.x - view.scrollX, p.y - LIFT - view.scrollY, p.aim), null]);
+      if (this.flooded) world.challenges.flood = 1;
     });
     for (const e of world.events) {
       view.handle(e);
@@ -181,10 +183,17 @@ const effects: Record<string, (x: number, y: number) => SimEvent> = {
   Splash: (x, y) => ({ type: 'splash', x, y: y + 90, big: true }),
   'Player hurt': (x, y) => ({ type: 'playerHurt', x, y, player: 0 }),
   'Module pickup': (x, y) => ({ type: 'moduleCollected', x, y, module: 'coil' }),
+  'Player down': (x, y) => ({ type: 'playerDied', x, y, player: 0 }),
+  'Player spawns': (x, y) => ({ type: 'playerSpawned', x, y, player: 0 }),
+  'Shot cancelled': (x, y) => ({ type: 'bulletCancelled', x, y }),
+  Pickup: (x, y) => ({ type: 'pickup', x, y, kind: 'charges' }),
+  'Challenge won': (x, y) => ({ type: 'challengeWon', x, y, kind: 'nest' }),
+  'Boss defeated': (x, y) => ({ type: 'bossDefeated', x, y }),
   'Boss slam': (x, y) => ({ type: 'bossSlam', x, y }),
   'Breaker blast': (x, y) => ({ type: 'breakerBlast', x, y }),
 };
 for (const [label, make] of Object.entries(effects)) button('effects', label, () => stage.world && stage.fire(make));
+button('effects', 'Flood water', () => (stage.flooded = !stage.flooded));
 button('effects', 'Bullet ring', () => stage.world.ring(VIEW_W / 2, stage.world.camY + 150, 16, 60, 0, 20));
 button('effects', 'Full sequence', () => {
   if (!stage.world.sequence) stage.world.grantAllModules();

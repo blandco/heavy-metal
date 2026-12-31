@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GameAudio } from '../audio/game-audio';
 import saltMine from '../data/levels/salt-mine.json';
+import playerData from '../data/player.json';
 import { DebugPanel } from '../debug/debug-panel';
 import type { Device } from '../input/input-hub';
 import { LIFT } from '../render/depth';
@@ -21,8 +22,8 @@ export interface GameResult {
   score: number;
   players: number;
   bonus: World['bonus'];
-  /** Menu control stays with whoever started. */
-  seconds: number;
+  /** False once debug commands were used, which keeps the run off the score table. */
+  ranked: boolean;
 }
 
 /** Runs the rules at 60Hz and passes what happened to the view, HUD and audio. */
@@ -35,6 +36,8 @@ export class GameScene extends Phaser.Scene {
   private debug!: DebugPanel;
   private devices!: Device[];
   private endLeft = 0;
+  /** Players whose controller has gone. */
+  private lost = new Set<number>();
   private inputs: (PlayerInput | null)[] = [];
 
   constructor() {
@@ -50,11 +53,12 @@ export class GameScene extends Phaser.Scene {
     this.sound_ = new GameAudio(audio);
     this.endLeft = END_DELAY_SECONDS;
     this.inputs = [];
+    this.lost = new Set();
     this.scene.launch('hud', { world: this.world, view: this.view });
     this.hud = this.scene.get<HudScene>('hud');
     this.scene.bringToTop('hud');
     this.debug = new DebugPanel(this, this.world, this.view, this.hud);
-    input.releaseAll();
+    input.settle();
     this.sound_.music(this.world);
 
     const pauseWhenHidden = () => {
@@ -62,9 +66,11 @@ export class GameScene extends Phaser.Scene {
     };
     document.addEventListener('visibilitychange', pauseWhenHidden);
     window.addEventListener('blur', this.onBlur);
+    this.events.on(Phaser.Scenes.Events.RESUME, this.onResume);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       document.removeEventListener('visibilitychange', pauseWhenHidden);
       window.removeEventListener('blur', this.onBlur);
+      this.events.off(Phaser.Scenes.Events.RESUME, this.onResume);
       this.debug.destroy();
       this.scene.stop('hud');
     });
@@ -73,12 +79,25 @@ export class GameScene extends Phaser.Scene {
 
   private readonly onBlur = (): void => this.pause();
 
-  private pause(): void {
+  private readonly onResume = (_systems: unknown, data?: { device?: Device }): void => {
+    if (data?.device !== undefined) this.takeOver(data.device);
+  };
+
+  /** A spare device steps in for a missing controller. */
+  private takeOver(device: Device): boolean {
+    const [player] = this.lost;
+    if (player === undefined || this.devices.includes(device)) return false;
+    this.devices[player] = device;
+    this.lost.delete(player);
+    return true;
+  }
+
+  private pause(lostPad = false): void {
     if (!this.scene.isActive() || this.world.status === 'gameover' || this.world.status === 'cleared') return;
     services.audio.duck(true);
     this.scene.pause('hud');
     this.scene.pause();
-    this.scene.launch('pause');
+    this.scene.launch('pause', { lostPad });
     this.scene.bringToTop('pause');
   }
 
@@ -103,7 +122,7 @@ export class GameScene extends Phaser.Scene {
     world.events.length = 0;
 
     const dt = Math.min(delta, 100) / 1000;
-    view.bossDeathThroes();
+    view.bossDeathThroes(dt);
     view.update(alpha, dt);
     this.sound_.update(world);
     this.debug.update(delta, alpha);
@@ -121,8 +140,9 @@ export class GameScene extends Phaser.Scene {
     for (const e of services.input.takeMenu()) {
       const player = devices.indexOf(e.device);
       const go = e.action === 'start' || (e.action === 'confirm' && world.status === 'continue');
+      if (e.action === 'start' && player < 0 && this.takeOver(e.device)) continue;
       if (world.status === 'continue' && go) {
-        if (world.continueTicksLeft < 600 - CONTINUE_GUARD_TICKS) world.continueGame();
+        if (world.continueTicksLeft < playerData.continueTicks - CONTINUE_GUARD_TICKS) world.continueGame();
       } else if (e.action === 'start' && player < 0 && devices.length < 2) {
         if (world.status === 'playing' && world.addPlayer()) devices.push(e.device);
       } else if (e.action === 'start' && player >= 0 && world.players[player]!.state === 'out') {
@@ -132,15 +152,21 @@ export class GameScene extends Phaser.Scene {
         return;
       }
     }
-    // A pad that drops out mid-fight should not cost a life.
-    if (devices.some((d) => !services.input.isConnected(d))) this.pause();
+    // A pad that drops out mid-fight should not cost a life. Pause once, not on every frame it is missing.
+    devices.forEach((device, i) => {
+      if (services.input.isConnected(device)) this.lost.delete(i);
+      else if (!this.lost.has(i)) {
+        this.lost.add(i);
+        if (world.players[i]!.state !== 'out') this.pause(true);
+      }
+    });
   }
 
   private finish(): void {
     const { world } = this;
     const result: GameResult = {
       cleared: world.status === 'cleared', score: world.score.value, players: world.players.length,
-      bonus: world.bonus, seconds: world.tick / TICK_RATE,
+      bonus: world.bonus, ranked: !this.debug.used,
     };
     this.scene.start('result', result);
   }

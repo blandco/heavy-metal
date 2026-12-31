@@ -28,7 +28,8 @@ export class MenuList {
       const row = text(scene, x, y + i * gap, 'medium', item.label()).setOrigin(0.5, 0);
       row.setInteractive({ useHandCursor: true });
       row.on('pointerover', () => this.select(i));
-      row.on('pointerdown', () => {
+      // On release, so the press that closes a menu can't also fire the gun.
+      row.on('pointerup', () => {
         this.select(i);
         this.activate({ action: 'confirm', device: 'keyboard' });
       });
@@ -55,7 +56,11 @@ export class MenuList {
   }
 
   refresh(): void {
-    this.rows.forEach((row, i) => row.setText(this.items[i]!.label().toUpperCase()).setTint(i === this.index ? COLOR.orange : COLOR.white));
+    this.rows.forEach((row, i) => {
+      row.setText(this.items[i]!.label().toUpperCase()).setTint(i === this.index ? COLOR.orange : COLOR.white);
+      // Labels change length, and Phaser keeps the first click area otherwise.
+      (row.input?.hitArea as Phaser.Geom.Rectangle | undefined)?.setSize(row.width, row.height);
+    });
   }
 
   private select(i: number): void {

@@ -13,6 +13,8 @@ export class GameAudio {
   constructor(private readonly audio: AudioEngine) {}
 
   music(world: World): void {
+    // The boss's death plays out without music.
+    if (world.boss?.beaten) return;
     if (world.breaker) this.audio.playMusic('breaker');
     else this.audio.playMusic(world.boss ? 'boss' : 'level');
   }

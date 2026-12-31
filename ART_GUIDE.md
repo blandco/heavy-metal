@@ -53,6 +53,7 @@ Ramps run dark to light. The source is `tools/art/palette.mjs`.
 | lamp | `#ffd873` `#ffe79c` `#fff3c4` `#fffbe6` `#ffffff` | Lamps (glows) |
 | eye | `#d11f2f` `#ff3b3b` `#ff6a4d` `#ff9c70` `#ffe0c0` | Machine eyes (glows) |
 | crystal | `#2aa7a5` `#4fd0c6` `#86eadb` `#bff8ec` `#ffffff` | Crystals (glows) |
+| danger | `#ff2a5f` `#ff5a86` `#ffffff` | Enemy bullets only |
 | hot | `#d94a0a` `#ff7a1a` `#ffa63d` `#ffd873` `#fff6d0` | Molten and powered parts (glows) |
 
 ## Frames
@@ -87,4 +88,31 @@ Ramps run dark to light. The source is `tools/art/palette.mjs`.
 
 Anchors, frame counts and animation speeds live in `src/data/sprites.json`. Change them there if new art uses different values.
 
-Unlit effects: `bullet_{weapon}_{dir}`, `muzzle_{dir}_{0-2}`, `enemy_bullet_{0-1}`, `explosion_{0-7}`, `smoke_{0-4}`, `splash_{0-4}`, `shard_{0-3}`, `casing_{0-3}`, `scorch_{0-1}`, plus single frames `spark`, `pixel`, `glow`, `ring`, `shaft`, `shadow`, `warn`, `reticle`, `arrow`, `white`. White ones are tinted in game.
+## Effects
+
+These are unlit and centered on their position. The game tints the white ones.
+
+| Frame name | Size | Count | White |
+| --- | --- | --- | --- |
+| `bullet_rivetGun_{dir}` | 18x18 | 1 | no |
+| `bullet_brineCutter_{dir}` | 28x28 | 1 | no |
+| `bullet_heavyBreaker_{dir}` | 64x64 | 1 | no |
+| `muzzle_{dir}_{n}` | 40x40 | 3 | no |
+| `enemy_bullet_{n}` | 16x16 | 2 | no |
+| `explosion_{n}` | 64x64 | 8 | no |
+| `casing_{n}` | 8x8 | 4 | no |
+| `reticle` | 15x15 | 1 | no |
+| `arrow` | 24x16 | 1 | no |
+| `smoke_{n}` | 32x32 | 5 | yes |
+| `splash_{n}` | 32x24 | 5 | yes |
+| `shard_{n}` | 9x9 | 4 | yes |
+| `scorch_0`, `scorch_1` | 72x56, 40x32 | 1 | yes |
+| `glow`, `ring` | 128x128 | 1 | yes |
+| `shaft` | 96x192 | 1 | yes |
+| `shadow` | 48x28 | 1 | yes |
+| `warn` | 48x32 | 1 | yes |
+| `white` | 8x8 | 1 | yes |
+| `spark` | 3x3 | 1 | yes |
+| `pixel` | 2x2 | 1 | yes |
+
+`scorch_0` is the large mark and `scorch_1` the small one.

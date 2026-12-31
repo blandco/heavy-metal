@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import sprites from '../data/sprites.json';
 import { DIR_ANGLES, DIR_NAMES } from '../sim/directions';
 import { Pool } from '../sim/pool';
 import { QUALITY, settings } from '../settings';
@@ -86,7 +87,7 @@ export class Effects {
   casing(x: number, y: number, dir: number): void {
     const angle = DIR_ANGLES[dir]! + Math.PI / 2 + rnd(-0.4, 0.4);
     this.burst(1, x, y, angle, 0, 35, 65, {
-      name: 'casing', frames: 4, spin: true, z: LIFT, vz: rnd(50, 80), gravity: 260, life: 1.6, depth: DEPTH.debris,
+      name: 'casing', frames: sprites.fx.casing, spin: true, z: LIFT, vz: rnd(50, 80), gravity: 260, life: 1.6, depth: DEPTH.debris,
     });
   }
 
@@ -102,25 +103,25 @@ export class Effects {
 
   shards(x: number, y: number, count: number, tint: number, power = 1): void {
     this.burst(count, x, y, 0, Math.PI, 30 * power, 130 * power, {
-      name: 'shard', frames: 4, spin: true, z: 8, vz: 100 * power, gravity: 300, life: 1.1, tint, depth: DEPTH.debris,
+      name: 'shard', frames: sprites.fx.shard, spin: true, z: 8, vz: 100 * power, gravity: 300, life: 1.1, tint, depth: DEPTH.debris,
     });
   }
 
   smoke(x: number, y: number, count: number, tint = 0x526973, size = 1): void {
     this.burst(count, x, y - LIFT, -Math.PI / 2, 1.6, 6, 34, {
-      name: 'smoke', frames: 5, life: 0.95, drag: 1.5, scale: size, grow: 0.5, alpha: 0.6, tint, depth: DEPTH.effects - 1,
+      name: 'smoke', frames: sprites.fx.smoke, life: 0.95, drag: 1.5, scale: size, grow: 0.5, alpha: 0.6, tint, depth: DEPTH.effects - 1,
     });
   }
 
   splash(x: number, y: number, big: boolean): void {
-    this.burst(1, x, y, 0, 0, 0, 0, { name: 'splash', frames: 5, life: 0.4, tint: 0xbfe8e4, depth: DEPTH.groundFx, scale: big ? 1.3 : 0.8 });
+    this.burst(1, x, y, 0, 0, 0, 0, { name: 'splash', frames: sprites.fx.splash, life: 0.4, tint: 0xbfe8e4, depth: DEPTH.groundFx, scale: big ? 1.3 : 0.8 });
     this.burst(big ? 9 : 3, x, y, 0, Math.PI, 12, 50, { name: 'pixel', z: 1, vz: big ? 85 : 50, gravity: 260, life: 0.5, tint: 0x9fdcd8, depth: DEPTH.effects });
   }
 
   /** @param size 1 is a normal machine; the boss uses larger */
   explosion(x: number, y: number, size: number): void {
-    this.emit(x, y - LIFT, 0, 0, { name: 'explosion', frames: 8, life: 0.42 + size * 0.1, scale: size, depth: DEPTH.effects + 1 });
-    this.emit(x, y - LIFT, 0, 0, { name: 'glow', life: 0.24, scale: size * 0.9, grow: 1, alpha: 0.5, tint: 0xff8f33, add: true, depth: DEPTH.glow });
+    this.emit(x, y - LIFT, 0, 0, { name: 'explosion', frames: sprites.fx.explosion, life: 0.42 + size * 0.1, scale: size, depth: DEPTH.effects + 1 });
+    this.emit(x, y - LIFT, 0, 0, { name: 'glow', life: 0.24, scale: size * 0.9, grow: 1, alpha: settings.reducedEffects ? 0.2 : 0.5, tint: 0xff8f33, add: true, depth: DEPTH.glow });
     this.sparks(x, y, 0, Math.PI, Math.round(10 * size));
     this.shards(x, y, Math.round(5 * size), 0x8f4b26, size);
     this.smoke(x, y, Math.round(4 * size), 0x374a54, size);

@@ -6,8 +6,10 @@ import { applyDisplaySettings } from '../display';
 import { MAX_SCORES, insertScore, loadScores, rankOf, saveScores } from '../scores';
 import { services } from '../services';
 import { saveSettings, settings, type Quality } from '../settings';
+import { FixedStepper } from '../sim/stepper';
 import { IDLE_INPUT } from '../sim/types';
 import { World } from '../sim/world';
+import type { Device } from '../input/input-hub';
 import type { GameResult } from './game-scene';
 import { COLOR, MenuList, text, type MenuItem } from './ui';
 
@@ -56,7 +58,7 @@ export class TitleScene extends Phaser.Scene {
   private view!: WorldView;
   private menu: MenuList | null = null;
   private layer!: Phaser.GameObjects.Container;
-  private clock = 0;
+  private stepper!: FixedStepper;
 
   constructor() {
     super('title');
@@ -71,9 +73,9 @@ export class TitleScene extends Phaser.Scene {
     p.y = p.prevY = 236;
     this.view = new WorldView(this, this.world);
     this.layer = this.add.container(0, 0).setDepth(2000).setScrollFactor(0);
-    this.clock = 0;
+    this.stepper = new FixedStepper();
     services.audio.playMusic('title');
-    services.input.releaseAll();
+    services.input.settle();
     this.showMain();
   }
 
@@ -100,6 +102,7 @@ export class TitleScene extends Phaser.Scene {
     const [first = '', ...rest] = GAME_CONFIG.title.split(' ');
     this.put(320, 34, 'big', first).setScale(1.5);
     this.put(320, 104, 'big', rest.join(' ')).setScale(1.5);
+    this.put(320, 176, 'small', 'The machines took the salt mine. Go down and shut off the core.', COLOR.teal);
     this.list(196, [
       {
         label: () => 'Start',
@@ -132,21 +135,17 @@ export class TitleScene extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number): void {
-    for (const e of services.input.takeMenu()) {
-      if (e.action === 'back') {
-        this.showMain();
-        break;
-      }
-      // Choosing an item can replace the menu, so stop at the first use.
-      if (this.menu?.handle(e)) break;
-    }
-    const dt = Math.min(delta, 100) / 1000;
-    this.clock += dt;
+    const e = services.input.nextMenu();
+    if (e?.action === 'back') this.showMain();
+    else if (e) this.menu?.handle(e);
+    const { world } = this;
     const sweep = [6, 7, 0, 7, 6, 5, 4, 5];
-    this.world.players[0]!.invulnerable = 0;
-    this.world.step([{ ...IDLE_INPUT, aim: sweep[Math.floor(this.clock / 1.1) % sweep.length]! }]);
-    this.world.events.length = 0;
-    this.view.update(1, dt);
+    const alpha = this.stepper.advance(delta, () => {
+      world.players[0]!.invulnerable = 0;
+      world.step([{ ...IDLE_INPUT, aim: sweep[Math.floor(world.tick / 66) % sweep.length]! }]);
+    });
+    world.events.length = 0;
+    this.view.update(alpha, Math.min(delta, 100) / 1000);
   }
 }
 
@@ -154,13 +153,15 @@ export class PauseScene extends Phaser.Scene {
   private menu!: MenuList;
   private rows: Phaser.GameObjects.GameObject[] = [];
   private inSettings = false;
+  private lostPad = false;
 
   constructor() {
     super('pause');
   }
 
-  create(): void {
-    services.input.releaseAll();
+  create(data: { lostPad?: boolean }): void {
+    this.lostPad = Boolean(data.lostPad);
+    services.input.settle();
     this.add.rectangle(320, 180, 640, 360, 0x050c11, 0.78);
     this.showMain();
   }
@@ -175,8 +176,8 @@ export class PauseScene extends Phaser.Scene {
 
   private showMain(): void {
     this.inSettings = false;
-    this.swap('Paused', 120, [
-      { label: () => 'Resume', choose: () => this.resumeGame() },
+    this.swap(this.lostPad ? 'Controller disconnected' : 'Paused', 120, [
+      { label: () => 'Resume', choose: (e) => this.resumeGame(e.device) },
       { label: () => 'Settings', choose: () => this.showSettings() },
       { label: () => 'Quit to title', choose: () => this.quit() },
     ]);
@@ -187,15 +188,17 @@ export class PauseScene extends Phaser.Scene {
     this.swap('Settings', 100, settingsItems(() => this.showMain()));
   }
 
-  private resumeGame(): void {
+  /** Whoever resumes takes over for a controller that has gone. */
+  private resumeGame(device: Device): void {
     services.audio.duck(false);
-    services.input.releaseAll();
+    services.input.settle();
     this.scene.resume('hud');
-    this.scene.resume('game');
+    this.scene.resume('game', { device });
     this.scene.stop();
   }
 
   private quit(): void {
+    services.audio.stopAnnouncer();
     services.audio.duck(false);
     services.audio.endSilence();
     this.scene.stop('game');
@@ -203,14 +206,11 @@ export class PauseScene extends Phaser.Scene {
   }
 
   override update(): void {
-    for (const e of services.input.takeMenu()) {
-      if (e.action === 'back') {
-        if (this.inSettings) this.showMain();
-        else this.resumeGame();
-        return;
-      }
-      if (this.menu.handle(e)) return;
-    }
+    const e = services.input.nextMenu();
+    if (e?.action === 'back') {
+      if (this.inSettings) this.showMain();
+      else this.resumeGame(e.device);
+    } else if (e) this.menu.handle(e);
   }
 }
 
@@ -233,10 +233,10 @@ export class ResultScene extends Phaser.Scene {
     this.result = result;
     this.initials = [0, 0, 0];
     this.cursor = this.age = 0;
-    services.input.releaseAll();
+    services.input.settle();
     this.cameras.main.setBackgroundColor(0x0b1a24);
     if (!result.cleared) services.audio.playMusic('title');
-    this.entering = rankOf(loadScores(), result.score) >= 0;
+    this.entering = result.ranked && rankOf(loadScores(), result.score) >= 0;
     if (this.entering) this.showEntry();
     else this.showTable(-1);
   }
@@ -244,10 +244,11 @@ export class ResultScene extends Phaser.Scene {
   private heading(): void {
     const { cleared, bonus, score } = this.result;
     text(this, 320, 24, 'big', cleared ? 'Shaft clear' : 'Game over').setOrigin(0.5, 0);
+    text(this, 320, 73, 'small', cleared ? 'The core is dark. The mine is quiet again.' : 'Below, the machines keep digging.').setOrigin(0.5, 0);
     if (bonus) {
-      text(this, 320, 82, 'small', `Clear ${bonus.clear}   Lives ${bonus.lives}   Time ${bonus.time}`, COLOR.teal).setOrigin(0.5, 0);
+      text(this, 320, 87, 'small', `Clear ${bonus.clear}   Lives ${bonus.lives}   Time ${bonus.time}`, COLOR.teal).setOrigin(0.5, 0);
     }
-    text(this, 320, 100, 'medium', `Score ${score}`, COLOR.orange).setOrigin(0.5, 0);
+    text(this, 320, 102, 'medium', `Score ${score}`, COLOR.orange).setOrigin(0.5, 0);
   }
 
   private showEntry(): void {
@@ -255,7 +256,7 @@ export class ResultScene extends Phaser.Scene {
     this.heading();
     text(this, 320, 150, 'medium', 'New high score: enter your initials', COLOR.teal).setOrigin(0.5, 0);
     this.letters = [0, 1, 2].map((i) => text(this, 320 + (i - 1) * 52, 196, 'big', 'A').setOrigin(0.5, 0));
-    text(this, 320, 290, 'small', 'Up and down change   Left and right move   Fire confirms', COLOR.white).setOrigin(0.5, 0);
+    text(this, 320, 290, 'small', 'Up and down change   Left and right move   Fire for next', COLOR.white).setOrigin(0.5, 0);
     this.drawLetters();
   }
 
@@ -293,7 +294,7 @@ export class ResultScene extends Phaser.Scene {
       else if (e.action === 'down') this.initials[this.cursor] = (this.initials[this.cursor]! + n - 1) % n;
       else if (e.action === 'left' || e.action === 'back') this.cursor = Math.max(0, this.cursor - 1);
       else if (e.action === 'right') this.cursor = Math.min(2, this.cursor + 1);
-      else if (this.cursor < 2 && e.action === 'confirm') this.cursor++;
+      else if (this.cursor < 2) this.cursor++;
       else {
         this.save();
         return;

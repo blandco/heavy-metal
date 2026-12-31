@@ -11,6 +11,8 @@ import { PLAYER_HURT_RADIUS, PLAYER_RADIUS, type World } from '../sim/world';
 
 /** Backtick opens it; its keys only work while it is open. */
 export class DebugPanel {
+  /** Set by the first command, so the run is kept off the score table. */
+  used = false;
   private open = false;
   private hitboxes = true;
   private frameMs = 1000 / 60;
@@ -19,7 +21,7 @@ export class DebugPanel {
   private readonly graphics: Phaser.GameObjects.Graphics;
   private readonly element = document.getElementById('debug')!;
 
-  constructor(scene: Phaser.Scene, private readonly world: World, private readonly view: WorldView, private readonly hud: HudScene) {
+  constructor(private readonly scene: Phaser.Scene, private readonly world: World, private readonly view: WorldView, private readonly hud: HudScene) {
     this.graphics = scene.add.graphics().setDepth(1000);
     window.addEventListener('keydown', this.onKey);
   }
@@ -37,7 +39,7 @@ export class DebugPanel {
       this.graphics.clear();
       return;
     }
-    if (!this.open || this.world.status !== 'playing' || this.world.sequence) return;
+    if (!this.open || !this.scene.scene.isActive() || this.world.status !== 'playing' || this.world.sequence) return;
     const { world } = this;
     const p = world.players[0]!;
     const module = MODULE_IDS[Number(e.key) - 1];
@@ -48,6 +50,7 @@ export class DebugPanel {
     else if (e.code === 'KeyN' && !world.challenges.active) world.skipToBoss();
     else if (e.code === 'KeyL') p.lives = 9;
     else return;
+    if (e.code !== 'KeyH') this.used = true;
     this.hud.showToast('Debug command sent', 0.8);
   };
 

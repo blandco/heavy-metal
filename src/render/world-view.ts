@@ -87,7 +87,7 @@ export class WorldView {
       const g = geysers[i];
       image.setVisible(Boolean(g));
       if (!g) return;
-      image.setPosition(g.x, g.y).setScale(0.6 + g.timer / 70).setAlpha(Math.floor(g.timer / 4) % 2 ? 1 : 0.55);
+      image.setPosition(g.x, g.y).setScale(0.6 + g.timer / 70).setAlpha(settings.reducedEffects || Math.floor(g.timer / 5) % 2 ? 1 : 0.55);
       this.rig.add(g.x, g.y, 70, 0xff8f33, 0.8, 2);
     });
     this.flood.setVisible(Boolean(ring));
@@ -187,10 +187,10 @@ export class WorldView {
     }
   }
 
-  /** Rolling blasts while the boss breaks apart. */
-  bossDeathThroes(): void {
+  /** Rolling blasts while the boss breaks apart: about eight a second at any frame rate. */
+  bossDeathThroes(dt: number): void {
     const boss = this.world.boss;
-    if (boss?.state !== 'defeated' || Math.random() > 0.14) return;
+    if (boss?.state !== 'defeated' || Math.random() > dt * (settings.reducedEffects ? 3 : 8)) return;
     this.effects.explosion(boss.x + (Math.random() - 0.5) * 110, boss.y + (Math.random() - 0.5) * 70, 0.8 + Math.random() * 0.8);
   }
 

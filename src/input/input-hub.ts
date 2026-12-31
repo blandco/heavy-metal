@@ -20,14 +20,15 @@ const STICK_MENU = 0.6;
 const REPEAT_FIRST_MS = 380;
 const REPEAT_NEXT_MS = 130;
 
+const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
 const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'Space', 'ShiftLeft', 'ShiftRight']);
 const MENU_KEYS: Record<string, MenuAction> = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   Enter: 'start', NumpadEnter: 'start', Space: 'confirm', Escape: 'back', KeyP: 'back',
 };
-/** Standard gamepad layout: A, B, Start and the d-pad. */
+/** Standard gamepad layout: A, B, the right trigger, Start and the d-pad. */
 const PAD_BUTTONS: [number, MenuAction][] = [
-  [0, 'confirm'], [1, 'back'], [9, 'start'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right'],
+  [0, 'confirm'], [7, 'confirm'], [1, 'back'], [9, 'start'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right'],
 ];
 
 /** The single reader for keyboard, mouse and gamepads, for both play and menus. */
@@ -59,11 +60,24 @@ export class InputHub {
     return this.menu.splice(0);
   }
 
+  /** One press at a time, for menus where a press can replace the menu itself. */
+  nextMenu(): MenuEvent | undefined {
+    this.pollPads();
+    return this.menu.shift();
+  }
+
   isConnected(device: Device): boolean {
     return device === 'keyboard' || Boolean(getPad(device));
   }
 
-  /** Forget held buttons, so a press that closed a menu does not also fire. */
+  /** Between menu and play: a press that closed a menu must not also fire, but held movement carries on. */
+  settle(): void {
+    for (const code of this.down) if (!MOVE_KEYS.has(code)) this.down.delete(code);
+    this.pressed.clear();
+    this.menu.length = 0;
+  }
+
+  /** Forget everything, for when the window loses the keyboard. */
   readonly releaseAll = (): void => {
     this.down.clear();
     this.pressed.clear();
@@ -107,7 +121,8 @@ export class InputHub {
       if (!isUsable(pad)) continue;
       const x = pad.axes[0] ?? 0;
       const y = pad.axes[1] ?? 0;
-      const on = new Map<MenuAction, boolean>(PAD_BUTTONS.map(([b, action]) => [action, Boolean(pad.buttons[b]?.pressed)]));
+      const on = new Map<MenuAction, boolean>();
+      for (const [b, action] of PAD_BUTTONS) on.set(action, on.get(action) || Boolean(pad.buttons[b]?.pressed));
       if (x < -STICK_MENU) on.set('left', true);
       if (x > STICK_MENU) on.set('right', true);
       if (y < -STICK_MENU) on.set('up', true);

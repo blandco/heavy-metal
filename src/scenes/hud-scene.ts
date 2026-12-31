@@ -2,9 +2,11 @@ import Phaser from 'phaser';
 import challengeData from '../data/challenges.json';
 import modulesData from '../data/modules.json';
 import playerData from '../data/player.json';
+import sprites from '../data/sprites.json';
 import scoring from '../data/scoring.json';
 import { LIFT } from '../render/depth';
 import type { WorldView } from '../render/world-view';
+import { settings } from '../settings';
 import { BOSS_NAME } from '../sim/boss';
 import { DIR_VECTORS } from '../sim/directions';
 import { MODULE_IDS, type ModuleId } from '../sim/modules';
@@ -15,6 +17,9 @@ import { COLOR, text } from './ui';
 
 const RETICLE_DISTANCE = 56;
 const SLOT_GAP = 26;
+/** Bottom left, over the rock, where they never cover a player or the boss bar. */
+const SLOT_X = 20;
+const SLOT_Y = VIEW_H - 18;
 const IDLE_SECONDS = 3;
 
 /** Everything drawn above the world: enemy bullets, reticles, readouts and the HEAVY BREAKER sequence. */
@@ -56,7 +61,7 @@ export class HudScene extends Phaser.Scene {
     this.reticles = [0, 1].map((i) => this.add.image(0, 0, 'fx', 'reticle').setAlpha(0.9).setTint(i ? 0x9ff5e8 : 0xffffff).setVisible(false));
     this.bars = this.add.graphics();
     this.slots = new Map(MODULE_IDS.map((id, i) => [
-      id, this.add.image(VIEW_W / 2 + (i - 1.5) * SLOT_GAP, VIEW_H - 18, 'props', `module_${id}`).setScale(0.75).setOrigin(0.5, 0.55)]));
+      id, this.add.image(SLOT_X + i * SLOT_GAP, SLOT_Y, 'props', `module_${id}`).setScale(0.75).setOrigin(0.5, 0.55)]));
     this.playerText = [text(this, 8, 7, 'small', ''), text(this, VIEW_W - 8, 7, 'small', '').setOrigin(1, 0)];
     this.score = text(this, VIEW_W / 2, 6, 'medium', '0').setOrigin(0.5, 0);
     this.chain = text(this, VIEW_W / 2, 24, 'small', '', COLOR.orange).setOrigin(0.5, 0);
@@ -86,6 +91,7 @@ export class HudScene extends Phaser.Scene {
     if (e.type === 'moduleCollected') this.showToast(`${e.module} module: ${modulesData.perks[e.module].label}`);
     else if (e.type === 'moduleDropped') this.showToast(`${e.module} dropped: grab it`);
     else if (e.type === 'moduleExpired') this.showToast(`${e.module} lost`);
+    else if (e.type === 'partnerPulled') this.showToast(`P${e.player + 1} pulled along: stay together`);
     else if (e.type === 'challengeFailed') this.showToast('Challenge failed: the pad will reset');
     else if (e.type === 'challengeWon') this.showToast(`Challenge won +${scoring.challengePoints}`);
   }
@@ -119,7 +125,7 @@ export class HudScene extends Phaser.Scene {
       if (i >= count) return;
       const b = items[i]!;
       const at = this.view.toScreen(b.prevX + (b.x - b.prevX) * alpha, b.prevY + (b.y - b.prevY) * alpha);
-      image.setPosition(at.x, at.y).setFrame(`enemy_bullet_${Math.floor(b.age / 5) % 2}`);
+      image.setPosition(at.x, at.y).setFrame(`enemy_bullet_${Math.floor(b.age / sprites.enemyBullet.frameTicks) % sprites.enemyBullet.frames}`);
     });
   }
 
@@ -171,15 +177,13 @@ export class HudScene extends Phaser.Scene {
   }
 
   private drawSlots(): void {
-    const { modules, boss } = this.world;
-    // The boss bar needs the bottom edge, so the slots move up a little.
-    const y = VIEW_H - 18 - (boss?.fighting ? 48 : 0);
+    const { modules } = this.world;
     MODULE_IDS.forEach((id, i) => {
-      const x = VIEW_W / 2 + (i - 1.5) * SLOT_GAP;
+      const x = SLOT_X + i * SLOT_GAP;
       const held = modules.has(id);
-      this.bars.fillStyle(COLOR.ink, 0.6).fillRect(x - 12, y - 13, 24, 24);
-      this.bars.lineStyle(1, held ? COLOR.orange : 0x3d4e58).strokeRect(x - 11.5, y - 12.5, 23, 23);
-      const image = this.slots.get(id)!.setY(y);
+      this.bars.fillStyle(COLOR.ink, 0.6).fillRect(x - 12, SLOT_Y - 13, 24, 24);
+      this.bars.lineStyle(1, held ? COLOR.orange : 0x3d4e58).strokeRect(x - 11.5, SLOT_Y - 12.5, 23, 23);
+      const image = this.slots.get(id)!;
       if (held) image.clearTint().setAlpha(1);
       else image.setTintFill(0x26343d).setAlpha(0.9);
     });
@@ -191,7 +195,7 @@ export class HudScene extends Phaser.Scene {
     this.countdown.setVisible(on);
     if (!breaker || !on) return;
     const seconds = Math.ceil(breaker.ticksLeft / 60);
-    const urgent = seconds <= 5 && Math.floor(this.time_ * 6) % 2 === 0;
+    const urgent = seconds <= 5 && (settings.reducedEffects || Math.floor(this.time_ * 5) % 2 === 0);
     this.countdown.setText(String(seconds)).setTint(urgent ? 0xff8a70 : 0xffffff);
     this.bar(VIEW_W / 2 - 80, 82, 160, breaker.ticksLeft / modulesData.breakerTicks, COLOR.orange, 5);
   }

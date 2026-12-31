@@ -12,6 +12,10 @@ export interface SfxOptions {
 }
 
 const MAX_VOICES = 28;
+/** These always play, however busy the fight is. */
+const PRIORITY: ReadonlySet<SfxName> = new Set<SfxName>([
+  'module', 'moduleLost', 'bossRoar', 'bigExplosion', 'nameHit', 'slam1', 'slam2', 'slam3', 'slam4', 'hurt', 'death', 'warn', 'tick',
+]);
 /** Repeats of one sound closer together than this are dropped, so crowds don't clip. */
 const MIN_REPEAT_SECONDS = 0.035;
 
@@ -62,21 +66,33 @@ export class AudioEngine {
   setVolumes(music: number, sfx: number): void {
     this.musicVolume = music;
     this.sfxVolume = sfx;
-    this.musicBus.gain.setTargetAtTime(music, this.context.currentTime, 0.02);
-    this.sfxBus.gain.setTargetAtTime(sfx, this.context.currentTime, 0.02);
+    this.applyGains();
   }
 
   play(name: SfxName, options: SfxOptions = {}): void {
     const buffer = this.sfx.get(name);
     const now = this.context.currentTime;
-    if (!buffer || this.context.state !== 'running' || this.voices.size >= MAX_VOICES) return;
+    if (!buffer || this.context.state !== 'running' || (this.voices.size >= MAX_VOICES && !PRIORITY.has(name))) return;
     if (now - (this.lastPlayed.get(name) ?? -1) < MIN_REPEAT_SECONDS) return;
     this.lastPlayed.set(name, now);
     this.playBuffer(buffer, options);
   }
 
   playAnnouncer(): void {
-    if (this.announcer) this.playBuffer(this.announcer, { volume: 1.25 });
+    this.startAnnouncer(0);
+  }
+
+  stopAnnouncer(): void {
+    this.shout?.source.stop();
+    this.shout = null;
+    this.heldAt = null;
+  }
+
+  private startAnnouncer(offset: number): void {
+    this.stopAnnouncer();
+    if (!this.announcer || offset >= this.announcer.duration) return;
+    const source = this.playBuffer(this.announcer, { volume: 1.25 }, offset);
+    this.shout = { source, startedAt: this.context.currentTime - offset };
   }
 
   playMusic(name: SongName): void {
@@ -94,27 +110,53 @@ export class AudioEngine {
   /** Music and every ringing effect stop at once, leaving true silence. */
   cutToSilence(): void {
     this.stopMusic(0.01);
+    this.silenced = true;
+    this.applyGains(0.003);
     const now = this.context.currentTime;
-    this.sfxBus.gain.cancelScheduledValues(now);
-    this.sfxBus.gain.setTargetAtTime(0, now, 0.003);
     for (const voice of this.voices) voice.stop(now + 0.02);
   }
 
   endSilence(): void {
-    const now = this.context.currentTime;
-    this.sfxBus.gain.cancelScheduledValues(now);
-    this.sfxBus.gain.setValueAtTime(this.sfxVolume, now);
+    this.silenced = false;
+    this.applyGains(0);
   }
 
-  /** Lower the music while a menu is open. */
+  /** A menu is open: lower the music and hold the announcer until play resumes. */
   duck(on: boolean): void {
-    this.musicBus.gain.setTargetAtTime(this.musicVolume * (on ? 0.35 : 1), this.context.currentTime, 0.05);
+    this.ducked = on;
+    this.applyGains(0.05);
+    if (on && this.shout) {
+      const at = this.context.currentTime - this.shout.startedAt;
+      this.stopAnnouncer();
+      this.heldAt = at;
+    } else if (!on && this.heldAt !== null) {
+      this.startAnnouncer(this.heldAt);
+    }
   }
+
+  /** Every volume rule in one place, so one change can't undo another. */
+  private applyGains(seconds = 0.02): void {
+    const now = this.context.currentTime;
+    const set = (gain: AudioParam, value: number) => {
+      gain.cancelScheduledValues(now);
+      if (seconds > 0) gain.setTargetAtTime(value, now, seconds);
+      else gain.setValueAtTime(value, now);
+    };
+    set(this.musicBus.gain, this.musicVolume * (this.ducked ? 0.35 : 1));
+    // Menus stay audible even when paused inside the silence.
+    set(this.sfxBus.gain, this.silenced && !this.ducked ? 0 : this.sfxVolume);
+  }
+
+  private ducked = false;
+  private silenced = false;
+  private shout: { source: AudioBufferSourceNode; startedAt: number } | null = null;
+  /** Where the announcer clip stopped when the game was paused. */
+  private heldAt: number | null = null;
 
   private musicVolume = 0.7;
   private sfxVolume = 0.8;
 
-  private playBuffer(buffer: AudioBuffer, { pan = 0, volume = 1, rate = 1 }: SfxOptions): void {
+  private playBuffer(buffer: AudioBuffer, { pan = 0, volume = 1, rate = 1 }: SfxOptions, offset = 0): AudioBufferSourceNode {
     const source = new AudioBufferSourceNode(this.context, { buffer, playbackRate: rate });
     const gain = new GainNode(this.context, { gain: volume });
     const panner = new StereoPannerNode(this.context, { pan: Math.max(-1, Math.min(1, pan)) });
@@ -123,8 +165,10 @@ export class AudioEngine {
     source.onended = () => {
       this.voices.delete(source);
       panner.disconnect();
+      if (this.shout?.source === source) this.shout = null;
     };
-    source.start();
+    source.start(0, offset);
+    return source;
   }
 
   private store(message: RenderedAudio): void {
