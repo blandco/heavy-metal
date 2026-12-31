@@ -36,6 +36,8 @@ export class HazardsView {
   update(f: Frame): void {
     this.used = 0;
     const { challenges, enemies, lobs, boss } = this.world;
+    // First, so a crowded floor can never leave it unmarked.
+    this.drawHeart(f, boss instanceof FoundryHeart ? boss : null);
     for (const g of challenges.geysers) this.mark(f, g.x, g.y, 0.6 + g.timer / 70, g.timer);
     for (let i = 0; i < enemies.count; i++) {
       const e = enemies.items[i]!;
@@ -47,7 +49,6 @@ export class HazardsView {
       const l = lobs.items[i]!;
       this.mark(f, l.toX, l.toY, l.radius / BLAST_FRAME_RADIUS, l.ticks - l.age, 'blast');
     }
-    this.drawHeart(f, boss instanceof FoundryHeart ? boss : null);
     for (; this.used < this.marks.length; this.used++) this.marks[this.used]!.setVisible(false);
     this.drawChallenge(f);
   }

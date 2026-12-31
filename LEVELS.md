@@ -42,12 +42,13 @@ The lift ride, carry-over, level select and ending all follow from that list.
 - The top 12 rows are the boss arena. Keep them free of pads.
 - The camera stops with a pad about six rows from the top of the view. Leave five open rows above it and four below.
 - Keep a route to every pad that breaks nothing and burns nobody. The test enforces this.
+- Every digit on the map needs an entry in `pads`.
 - Place each of the four pads twice, so a failed or skipped one is not the last chance.
 - The first four pads should all be reachable in about 90 seconds.
 
 ## New parts
 
-Each kind of part has a rules entry and a look. The compiler lists what is missing.
+Each kind of part has a rules entry and a look. For enemies and bosses the compiler lists what is missing.
 
 | To add | Numbers | Rules | Look |
 | --- | --- | --- | --- |

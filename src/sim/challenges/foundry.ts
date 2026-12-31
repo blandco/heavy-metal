@@ -67,7 +67,7 @@ export const lift: ChallengeRules = {
     const cfg = data.lift;
     const decoy = c.decoy!;
     // Stop sending machines with a few seconds left, so the end is earned and not a scramble.
-    if (c.elapsed % cfg.waveGapTicks === 20 && c.ticksLeft > 200) sendWave(Math.floor(c.elapsed / cfg.waveGapTicks), world);
+    if (c.elapsed % cfg.waveGapTicks === 20 && c.ticksLeft > 170) sendWave(Math.floor(c.elapsed / cfg.waveGapTicks), world);
     // Walkers gnaw at it when they reach it.
     if (c.elapsed % cfg.biteTicks === 0) {
       for (let i = 0; i < world.enemies.count; i++) {
@@ -140,10 +140,10 @@ export const overheat: ChallengeRules = {
     if (c.heat >= 1) {
       for (const p of world.players) {
         // Feet, not shoulders: the edge is forgiving by a few pixels.
-        if (p.state === 'active' && Math.hypot(p.x - ring.x, p.y - ring.y) > ring.radius + 8) world.hurtPlayer(p);
+        if (p.state === 'active' && Math.hypot(p.x - ring.x, p.y - ring.y) > ring.radius + 8 && world.hurtPlayer(p)) c.burns++;
       }
     }
-    c.remaining = Math.max(0, cfg.maxBurns - c.hitsTaken(world));
+    c.remaining = Math.max(0, cfg.maxBurns - c.burns);
     if (c.remaining === 0) return 'lost';
     return c.ticksLeft <= 0 ? 'won' : null;
   },

@@ -103,6 +103,7 @@ export function buildTerrain() {
 
   addWalls(set, { top: 'rock', face: 'rock', weak: 'rust', seams: 0.3, rims: ['#0b1a24', '#5b9096', '#3d6f78'] });
   addRails(set);
+  addBelts(set);
   return set;
 }
 
@@ -161,5 +162,21 @@ export function addWalls(set, { top, face, weak, seams, rims }) {
     }
     set.color[`wall_edge_${mask}`] = s;
     set.normal[`wall_edge_${mask}`] = flat;
+  }
+}
+
+/** Conveyors: chevrons that travel one 16 pixel pitch over four frames. */
+export function addBelts(set) {
+  for (const [name, dx, dy] of [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]]) {
+    for (let f = 0; f < 4; f++) {
+      const at = (x, y) => {
+        const [along, across] = dx ? [x * dx, y - 15.5] : [y * dy, x - 15.5];
+        return { v: (((along + Math.abs(across) * 0.8 - f * 4) % 16) + 16) % 16, side: 15.5 - Math.abs(across) };
+      };
+      const s = surface(32, 32, 'dark', (x, y) => (at(x, y).side < 3 ? 5 : at(x, y).v < 5 ? 2.4 : 0), (x, y) => (at(x, y).side < 3 ? 0.7 : at(x, y).v < 5 ? 0.62 : 0.24), 0.45);
+      for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) if (at(x, y).side >= 5 && at(x, y).v < 3) s.color.set(x, y, [184, 118, 40, 255]);
+      set.color[`belt_${name}_${f}`] = s.color;
+      set.normal[`belt_${name}_${f}`] = s.normal;
+    }
   }
 }

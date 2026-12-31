@@ -1,6 +1,6 @@
 import { DIRS } from './lib.mjs';
 import { addModel, ball, box, newSet, ring, rod, tube } from './sdf.mjs';
-import { addRails, addWalls, cracks, noise, slice, surface } from './terrain.mjs';
+import { addBelts, addRails, addWalls, cracks, noise, slice, surface } from './terrain.mjs';
 
 // Everything first met in Shaft Two: its tileset, machines, challenge props and boss.
 const yawOf = (i) => (i * Math.PI) / 4;
@@ -27,22 +27,6 @@ function floors(set) {
   };
   slice(set, 'floor_brick', surface(S, S, 'brick', (x, y) => Math.min(2, brick(x, y).edge) * 2 + noise(x, y, 4, S, 66) * 1.4,
     (x, y) => 0.4 + ((brick(x, y).id * 37) % 10) * 0.02 + noise(x, y, 32, S, 67) * 0.16 - (brick(x, y).edge < 1 ? 0.3 : 0), 0.5), 8);
-}
-
-/** Conveyors: chevrons that travel one 16 pixel pitch over four frames. */
-function belts(set) {
-  for (const [name, dx, dy] of [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]]) {
-    for (let f = 0; f < 4; f++) {
-      const at = (x, y) => {
-        const [along, across] = dx ? [x * dx, y - 15.5] : [y * dy, x - 15.5];
-        return { v: (((along + Math.abs(across) * 0.8 - f * 4) % 16) + 16) % 16, side: 15.5 - Math.abs(across) };
-      };
-      const s = surface(32, 32, 'dark', (x, y) => (at(x, y).side < 3 ? 5 : at(x, y).v < 5 ? 2.4 : 0), (x, y) => (at(x, y).side < 3 ? 0.7 : at(x, y).v < 5 ? 0.62 : 0.24), 0.45);
-      for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) if (at(x, y).side >= 5 && at(x, y).v < 3) s.color.set(x, y, [184, 118, 40, 255]);
-      set.color[`belt_${name}_${f}`] = s.color;
-      set.normal[`belt_${name}_${f}`] = s.normal;
-    }
-  }
 }
 
 const legs = (phase, reach, mat) => [-1, 1].flatMap((side) => {
@@ -139,7 +123,7 @@ export function buildFoundry() {
   floors(set);
   addWalls(set, { top: 'iron', face: 'brick', weak: 'rust', seams: 0.12, rims: ['#0b1a24', '#7d8490', '#4a505c'] });
   addRails(set);
-  belts(set);
+  addBelts(set);
 
   // Scenery that replaces the mine's: same tiles, new look.
   addModel(set, 'pillar_0', [box('iron', 0, 0, 3, 14, 14, 4, 1.6), tube('rust', [0, 0, 4], [0, 0, 36], 10), ring('steel', 0, 0, 12, 10.4, 1.7), ring('steel', 0, 0, 30, 10.4, 1.7), box('dark', 0, 10, 20, 5, 1.6, 6, 0.6), box('hot', 0, 11.4, 20, 3.6, 0.8, 1, 0.3), box('hot', 0, 11.4, 23, 3.6, 0.8, 1, 0.3), box('hot', 0, 11.4, 17, 3.6, 0.8, 1, 0.3)], { ...TILE_PROP, wear: 0.2 });

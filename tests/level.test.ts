@@ -43,6 +43,8 @@ describe.each(LEVELS)('$name', (data) => {
     expect(() => planLevel(data)).not.toThrow();
     const { frames } = ATLASES[`../public/atlases/${themeOf(data).tileset}.json`]!;
     for (const z of data.zones) expect(frames).toHaveProperty([`floor_${z.floor}_0`]);
+    const drawn: Record<string, string> = { '^': 'belt_n_3', v: 'belt_s_3', '<': 'belt_w_3', '>': 'belt_e_3', '=': 'rail_h', X: 'rail_h', '|': 'rail_v', V: 'rail_v', '#': 'wall_top_0', '%': 'wall_cracked_0' };
+    for (const tile of new Set(data.rows.join(''))) if (drawn[tile]) expect(frames).toHaveProperty([drawn[tile]]);
     for (const song of Object.values(data.music!)) expect(SONG_NAMES).toContain(song);
     expect(data.outro).toBeTruthy();
   });

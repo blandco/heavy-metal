@@ -87,13 +87,13 @@ Ramps run dark to light. The source is `tools/art/palette.mjs`.
 | `wall_top_{n}` | 32x32 | 16: a 4x4 seamless picture | tile |
 | `wall_face_{n}`, `wall_cracked_{n}`, `rubble_{n}` | 32x32 | 4 variants | tile |
 | `rail_h`, `rail_v` | 32x32 | 1 | tile |
+| `belt_{n, s, w or e}_{n}` | 32x32 | 4; the pattern moves 4 pixels a frame | tile |
 | `wall_edge_{mask}` | 32x32 | 1 to 7: north 1, east 2, west 4 | tile |
 
 The `foundry` atlas has the same tile frames in its own look, with floors `floor_iron_{n}`, `floor_grate_{n}` and `floor_brick_{n}`, its own `pillar_0` and `crystal_{n}`, and these:
 
 | Frame name | Size | Count | Anchor |
 | --- | --- | --- | --- |
-| `belt_{n, s, w or e}_{n}` | 32x32 | 4; the pattern moves 4 pixels a frame | tile |
 | `bearer_walk_{dir}_{n}` | 64x64 | 6 | 32, 42 |
 | `lobber_idle_{dir}_0`, `lobber_aim_{dir}_0` | 64x64 | 1 | 32, 42 |
 | `mite_run_{dir}_{n}` | 32x32 | 4 | 16, 21 |

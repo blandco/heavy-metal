@@ -12,6 +12,9 @@ export function planLevel(data: LevelData): LevelPlan {
     if (!isChallenge(kind)) throw new Error(`${data.name}: no challenge called "${kind}"`);
     pads[digit] = kind;
   }
+  for (const digit of new Set(data.rows.join('').match(/[1-4]/g))) {
+    if (!pads[digit]) throw new Error(`${data.name}: pad ${digit} is on the map but not in "pads"`);
+  }
   for (const { kind } of data.waves) if (!(kind in BEHAVIORS)) throw new Error(`${data.name}: no enemy called "${kind}"`);
   return { boss: boss as BossId, pads };
 }

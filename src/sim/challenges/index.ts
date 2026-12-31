@@ -16,6 +16,7 @@ export interface Pad {
   y: number;
   state: 'ready' | 'active' | 'cooldown' | 'done';
   timer: number;
+  tries: number;
 }
 
 interface Geyser {
@@ -50,14 +51,19 @@ export class Challenges {
   toSpawn = 0;
   trackedId = 0;
   direction = 1;
+  burns = 0;
   private hitsAtStart = 0;
 
   addPad(kind: ChallengeKind, x: number, y: number): void {
-    this.pads.push({ kind, x, y, state: 'ready', timer: 0 });
+    this.pads.push({ kind, x, y, state: 'ready', timer: 0, tries: 0 });
   }
 
   private rules(): ChallengeRules | null {
     return this.active && RULES[this.active.kind];
+  }
+
+  get retrying(): boolean {
+    return (this.active?.tries ?? 0) > 1;
   }
 
   get title(): string {
@@ -111,7 +117,8 @@ export class Challenges {
   private start(pad: Pad, world: World): void {
     this.active = pad;
     pad.state = 'active';
-    this.elapsed = this.remaining = this.toSpawn = 0;
+    pad.tries++;
+    this.elapsed = this.remaining = this.toSpawn = this.burns = 0;
     this.ticksLeft = data[pad.kind].ticks;
     this.hitsAtStart = totalHits(world.players);
     this.rules()!.start(this, pad, world);

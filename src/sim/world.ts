@@ -254,7 +254,8 @@ export class World {
     const top = Math.ceil((this.camY + 24) / TILE);
     const bottom = Math.floor((this.camY + VIEW_H - 24) / TILE) - 1;
     const { cols } = this.level;
-    const start = Math.floor(from.y / TILE) * cols + Math.floor(from.x / TILE);
+    // Clamped, because a pad can be stepped on at the very edge of the view.
+    const start = Math.max(top, Math.min(bottom, Math.floor(from.y / TILE))) * cols + Math.floor(from.x / TILE);
     const queue = [start];
     const seen = new Set(queue);
     for (const at of queue) {
@@ -267,7 +268,7 @@ export class World {
       }
     }
     const open = queue.map((at) => ({ x: ((at % cols) + 0.5) * TILE, y: (Math.floor(at / cols) + 0.5) * TILE }))
-      .filter((s) => Math.hypot(s.x - from.x, s.y - from.y) > away);
+      .filter((s) => Math.hypot(s.x - from.x, s.y - from.y) > away && !this.cartNear(s.x, s.y));
     const spots: { x: number; y: number }[] = [];
     for (let gap = spacing; spots.length < count && gap > 20; gap -= 20) {
       for (let tries = 0; spots.length < count && tries < 200 && open.length > 0; tries++) {
@@ -276,6 +277,11 @@ export class World {
       }
     }
     return spots;
+  }
+
+  /** Carts are solid, so nothing a player has to stand on may go under one. */
+  private cartNear(x: number, y: number): boolean {
+    return this.enemies.items.some((e, i) => i < this.enemies.count && e.kind === 'powder' && Math.hypot(e.x - x, e.y - y) < 44);
   }
 
   /** X position of the open column nearest to x, at height y. */
@@ -437,6 +443,8 @@ export class World {
     if (p.state !== 'active') return;
     if (p.invulnerable > 0) p.invulnerable--;
     this.movePlayer(p, input);
+    // Slag can kill mid-step.
+    if (p.state !== 'active') return;
 
     if (input.aim !== null) p.aim = input.aim;
     p.aim = wrapDir(p.aim + input.rotate);
@@ -622,7 +630,12 @@ export class World {
       this.events.push({ type: 'enemyHit', x: e.x, y: e.y });
       return;
     }
-    this.removeEnemy(e, this.score.kill(enemyData[e.kind].points));
+    this.removeEnemy(e, this.killPoints(e));
+  }
+
+  /** Retrying a challenge pays nothing for its machines, so failing one can't be farmed. */
+  private killPoints(e: Enemy): number {
+    return e.challenge && this.challenges.retrying ? 0 : this.score.kill(enemyData[e.kind].points);
   }
 
   private removeEnemy(e: Enemy, points: number): void {
@@ -634,7 +647,7 @@ export class World {
   detonate(e: Enemy, radius: number, damage: number, source: DamageSource): void {
     const { x, y } = e;
     // A mite that got this far beat the player, so it scores nothing.
-    this.removeEnemy(e, source === 'mite' ? 0 : this.score.kill(enemyData[e.kind].points));
+    this.removeEnemy(e, source === 'mite' ? 0 : this.killPoints(e));
     this.explode(x, y, radius, damage, source);
     this.burnPlayers(x, y, radius);
   }

@@ -86,7 +86,9 @@ export class LiftScene extends Phaser.Scene {
     }
     const events = services.input.takeMenu();
     const skip = this.age > GUARD_SECONDS && events.some((e) => e.action === 'confirm' || e.action === 'start');
-    if ((skip || this.age > RIDE_SECONDS) && !this.leaving) {
+    // The ride waits for a player who has switched to another window.
+    const done = this.age > RIDE_SECONDS && !document.hidden && document.hasFocus();
+    if ((skip || done) && !this.leaving) {
       this.leaving = true;
       const { level, carry, devices, mode, ranked } = this.ride;
       this.scene.start('game', { level, carry, devices, mode, ranked });

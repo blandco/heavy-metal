@@ -225,6 +225,82 @@ describe('challenges', () => {
   });
 });
 
+describe('challenge fairness', () => {
+  // The camera can hold a pad anywhere between its two edges, above all in co-op.
+  it.each([-6, 2, 60, 205, 340, 356, 366])('a pad %i pixels below the top still sets its full task', (offset) => {
+    for (const [kind, count] of [['chain', 3], ['switches', 4], ['shatter', 5]] as const) {
+      const w = new World({ ...roomData(40, { '10,25': '1' }), pads: { 1: kind } }, 1, 7);
+      w.cameraLocked = true;
+      w.camY = w.prevCamY = 25.5 * TILE - offset;
+      at(w, 10, 25);
+      run(w, 1);
+      if (!w.challenges.active) at(w, 10, 25);
+      run(w, 1);
+      expect(eventsOf(w, 'challengeWon')).toHaveLength(0);
+      if (w.challenges.active) expect(w.challenges.remaining).toBe(count);
+    }
+  });
+
+  it('never puts a switch under a parked cart', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const w = new World({ ...roomData(40, { '10,33': '1', '5,33': 'x', '14,31': 'x', '8,36': 'x' }), pads: { 1: 'switches' } }, 1, seed);
+      run(w, 1);
+      at(w, 10, 33);
+      run(w, 1);
+      for (const s of w.challenges.switches) {
+        for (let i = 0; i < w.enemies.count; i++) {
+          const e = w.enemies.items[i]!;
+          expect(Math.hypot(e.x - s.x, e.y - s.y)).toBeGreaterThan(40);
+        }
+      }
+    }
+  });
+
+  it('overheat counts burns, not bullets', () => {
+    const w = foundry({ '10,33': '4' });
+    const p = at(w, 10, 33);
+    run(w, 1);
+    p.armor = 9;
+    for (let i = 0; i < 4; i++) {
+      p.invulnerable = 0;
+      w.hurtPlayer(p);
+      run(w, 1);
+    }
+    expect(w.challenges.remaining).toBe(challenges.overheat.maxBurns);
+  });
+
+  it('pays for a challenge machine on the first try only', () => {
+    const w = foundry({ '10,33': '2' });
+    const kill = () => {
+      at(w, 10, 33);
+      run(w, 1);
+      const before = w.score.value;
+      const e = w.spawnEnemy('mite', 320, w.camY + 60, true)!;
+      w.detonate(e, 1, 0, 'cart');
+      return w.score.value - before;
+    };
+    expect(kill()).toBeGreaterThan(0);
+    w.challenges.decoy!.hp = 0;
+    run(w, challenges.retryTicks + 2);
+    expect(kill()).toBe(0);
+  });
+
+  it('a pad with no challenge named fails at load', () => {
+    expect(() => new World({ ...roomData(40, { '10,33': '4' }), pads: { 1: 'chain' } })).toThrow(/pad 4/);
+  });
+
+  it('a player killed by slag does not fire that tick', () => {
+    const w = foundry({ '10,33': 's' });
+    const p = at(w, 10, 33);
+    p.armor = 1;
+    expose(w);
+    run(w, 1, { fire: true, secondary: true });
+    expect(eventsOf(w, 'playerDied')).toHaveLength(1);
+    expect(eventsOf(w, 'shot')).toHaveLength(0);
+    expect(eventsOf(w, 'chargeThrown')).toHaveLength(0);
+  });
+});
+
 describe('the Foundry Heart', () => {
   const fight = (mode: 'normal' | 'metal' = 'normal') => {
     const w = foundry({}, 1, mode);

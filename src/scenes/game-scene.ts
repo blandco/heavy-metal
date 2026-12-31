@@ -68,7 +68,7 @@ export class GameScene extends Phaser.Scene {
     this.devices = [...data.devices];
     this.levelIndex = data.level ?? 0;
     this.ranked = data.ranked ?? true;
-    recordReached(this.levelIndex);
+    if (this.ranked) recordReached(this.levelIndex);
     this.world = new World(LEVELS[this.levelIndex]!, 1, (Math.random() * 2 ** 31) | 0, data.mode, data.carry);
     this.view = new WorldView(this, this.world);
     this.stepper = new FixedStepper();
@@ -202,8 +202,8 @@ export class GameScene extends Phaser.Scene {
     const ranked = this.ranked && !this.debug.used;
     const below = this.levelIndex + 1;
     if (cleared && below < LEVELS.length) {
-      // Reached, even if they stop here.
-      recordReached(below);
+      // Reached, even if they stop here. Debug commands don't open anything.
+      if (ranked) recordReached(below);
       this.scene.start('lift', { level: below, carry: world.pack(), devices: this.devices, mode, bonus: world.bonus, ranked } satisfies LiftRide);
       return;
     }
