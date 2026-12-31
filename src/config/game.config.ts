@@ -5,6 +5,7 @@ export const GAME_CONFIG = {
   /** The hidden mode on the title screen. */
   metalModeName: 'HEAVY METAL',
   announcerPath: '/audio/announcer.wav',
+  metalAnnouncerPath: '/audio/heavy-metal.wav',
 } as const;
 
 export const VIEW_WIDTH = 640;

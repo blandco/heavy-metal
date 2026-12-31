@@ -71,6 +71,7 @@ export class GameAudio {
       case 'breakerEnded': case 'continued': this.music(world); break;
       case 'bossArrived': a.play('bossRoar'); this.music(world); break;
       case 'bossCharge': a.play('bossRoar', { volume: 0.8, rate: 1.2 }); break;
+      case 'bossDroppedModule': a.play('slam2', { pan }); break;
       case 'bossSlam': a.play('bigExplosion', { pan, volume: 0.8 }); break;
       case 'bossDefeated': a.stopMusic(0.5); a.play('bigExplosion'); break;
       case 'levelCleared': a.play('challengeWin'); a.playMusic(world.metal ? 'metal' : 'title'); break;

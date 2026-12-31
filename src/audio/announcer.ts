@@ -15,9 +15,9 @@ export interface AnnouncerClip {
 const RENDER_RATE = 44100;
 
 /** Loads the recording, or the placeholder if it is missing or unreadable. */
-export async function loadAnnouncerClip(context: BaseAudioContext): Promise<AnnouncerClip> {
+export async function loadAnnouncerClip(context: BaseAudioContext, path: string = GAME_CONFIG.announcerPath): Promise<AnnouncerClip> {
   try {
-    const response = await fetch(GAME_CONFIG.announcerPath);
+    const response = await fetch(path);
     // Dev servers answer missing files with an HTML page and a 200 status.
     const type = response.headers.get('content-type') ?? '';
     if (response.ok && !type.includes('text/html')) {

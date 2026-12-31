@@ -142,6 +142,8 @@ export type SimEvent =
   | { type: 'bossArrived' }
   | { type: 'bossCharge'; x: number; y: number }
   | { type: 'bossSlam'; x: number; y: number }
+  /** The boss carries what the team still needs, and this is one shaken loose. */
+  | { type: 'bossDroppedModule'; x: number; y: number; module: ModuleId }
   | { type: 'bossDefeated'; x: number; y: number }
   | { type: 'levelCleared' }
   | { type: 'continueStarted' }

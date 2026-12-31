@@ -79,19 +79,19 @@ const SONGS = {
     hat: ['. o x o . o x o . o x o . o x o'], metal: ['x . . . . . . . . . . . . . . .'],
   },
   metal: {
-    bpm: 186, key: 38, roots: [0, 0, 3, 1, 0, 0, 6, 5], drive: 3, peak: 0.5,
-    bass: ['0 . 0 0 0 . 0 0 0 . 0 0 0 . 0 0'],
+    bpm: 112, key: 38, roots: [0, 0, 0, 0, 3, 3, 1, 5], drive: 1.1, peak: 0.6,
+    bass: ['0 - . 0 0 . 0 - 0 . 0 0 - . 0 -'],
     power: [
-      '0 . 0 0 0 . 0 0 12 - . 0 10 - 7 .', '0 . 0 0 0 . 0 0 6 - - 5 - - 3 .',
-      '0 . 0 0 0 . 0 0 12 - . 0 10 - 7 .', '0 - - - - - 0 0 1 - 0 0 5 - 3 -'],
+      '0 - . 0 0 . 3 - 0 . 0 5 - . 3 -', '0 - . 0 0 . 3 - 6 - 5 - 3 - - -',
+      '0 - . 0 0 . 3 - 0 . 0 5 - . 7 -', '0 - - - - - . . 1 - - - - - . .'],
     lead: [
-      '24 - - - 27 - 26 - 24 - - - 19 - - -', '24 27 31 36 31 27 24 27 31 36 39 36 31 - - -',
-      '27 - - - 31 - 34 - 39 - - - 38 - 34 -', '37 - 36 - 32 - 29 - 25 - - - 24 - - -',
-      '36 - - - 39 - 38 - 36 - - - 31 - - -', '36 39 43 39 36 31 36 39 43 48 43 39 36 - - -',
-      '42 - - 40 - - 37 - 42 - - - 36 - - -', '41 - 40 - 41 - 36 - 33 - 29 - 25 - 24 -'],
-    kick: ['x o x x x o x x x o x x x o x x', 'x x x x . . x x x x x x . x x x'],
-    snare: ['. . . . x . . . . . . . x . . .', '. . . . x . . . . . . . x . x x'],
-    hat: ['x . o . x . o . x . o . x . o .'], metal: ['x . . . . . . . . . . . . . . .'],
+      '. . . . . . . . . . . . . . . .', '. . . . . . . . 24 - - - 27 - 26 -',
+      '24 - - - - - - - 31 - - - 29 - 27 -', '24 - - - - - - - - - - - . . . .',
+      '27 - - - - - 31 - 34 - - - 31 - - -', '39 - - - - - 38 - 34 - - - 31 - - -',
+      '37 - - - 36 - - - 32 - - - 29 - - -', '29 - - - 33 - - - 36 - - - - - . .'],
+    kick: ['x . . x x . . . x . x . . . . .', 'x . . x x . . . x . x . . . x x'],
+    snare: ['. . . . x . . . . . . . x . . .'], hat: ['x . . . x . . . x . . . x . . .'],
+    metal: ['x . . . . . . . . . . . . . . .', '. . . . . . . . . . . . . . . .'],
   },
 } satisfies Record<string, Song>;
 
@@ -119,7 +119,7 @@ export function renderSong(name: SongName): Float32Array {
   const out = new Float32Array(Math.round(songSeconds(name) * SYNTH_RATE));
   const stepLength = out.length / (song.roots.length * 16);
 
-  const line = (bars: string[] | undefined, useRoots: boolean, octave: number, voice: Voice) => {
+  const line = (bars: string[] | undefined, useRoots: boolean, octave: number, voice: Voice, into = out) => {
     if (!bars) return;
     const tokens = song.roots.flatMap((root, bar) =>
       parseBar(bars[bar % bars.length]!, name).map((token) => ({ token, root: useRoots ? root : 0 })));
@@ -128,15 +128,22 @@ export function renderSong(name: SongName): Float32Array {
       let steps = 1;
       while (tokens[i + steps]?.token === '-') steps++;
       const hz = midiToHz(song.key + octave + root + Number(token));
-      addNote(out, Math.round(i * stepLength), Math.round(steps * stepLength), hz, voice);
+      addNote(into, Math.round(i * stepLength), Math.round(steps * stepLength), hz, voice);
     });
   };
   line(song.bass, true, 0, { wave: 'saw', level: 0.42, decay: 1.6, detune: 0.004, cutoff: 900 });
   line(song.arp, true, 12, { wave: 'square', level: 0.1, decay: 3.2, detune: 0, cutoff: 4200 });
   line(song.lead, false, 12, { wave: 'saw', level: 0.15, decay: 0.7, detune: 0.006, cutoff: 3600 });
 
-  for (const [interval, level] of [[0, 0.34], [7, 0.26], [12, 0.18]] as const) {
-    line(song.power, true, interval, { wave: 'saw', level, decay: 2.2, detune: 0.007, cutoff: 2600 });
+  if (song.power) {
+    // Overdrive the guitar alone, then dull it like a speaker cabinet. Driving the whole mix turns it to mud.
+    const guitar = new Float32Array(out.length);
+    for (const interval of [0, 7, 12]) {
+      line(song.power, true, interval, { wave: 'saw', level: 0.3, decay: 1.2, detune: 0.005, cutoff: 2400 }, guitar);
+    }
+    const k = 1 - Math.exp((-2 * Math.PI * 2800) / SYNTH_RATE);
+    let low = 0;
+    for (let i = 0; i < guitar.length; i++) out[i]! += (low += (Math.tanh(guitar[i]! * 3) - low) * k) * 0.42;
   }
 
   const drums = (bars: string[] | undefined, hit: (at: number, level: number) => void) => {

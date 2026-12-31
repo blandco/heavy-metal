@@ -96,6 +96,8 @@ export class HudScene extends Phaser.Scene {
     this.sequence.handle(e);
     if (e.type === 'moduleCollected') this.showToast(`${e.module} module: ${modulesData.perks[e.module].label}`);
     else if (e.type === 'moduleDropped') this.showToast(`${e.module} dropped: grab it`);
+    else if (e.type === 'bossDroppedModule') this.showToast(`${e.module} knocked loose: grab it`);
+    else if (e.type === 'bossArrived' && this.world.bossHasModules) this.showToast('Hit the Dredger to knock loose the missing modules', 5);
     else if (e.type === 'moduleExpired') this.showToast(`${e.module} lost`);
     else if (e.type === 'partnerPulled') this.showToast(`P${e.player + 1} pulled along: stay together`);
     else if (e.type === 'challengeFailed') this.showToast('Challenge failed: the pad will reset');

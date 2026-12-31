@@ -140,3 +140,43 @@ describe('HEAVY BREAKER', () => {
     expect(eventsOf(w, 'bossDefeated')).toHaveLength(1);
   });
 });
+
+describe('finishing the set at the boss', () => {
+  const arena = (held: ('coil' | 'lens' | 'piston' | 'core')[]) => {
+    const w = room();
+    w.skipToBoss();
+    w.godMode = true;
+    for (const id of held) w.collectModule(id, 0, 0, 0);
+    run(w, enemyData.boss.introTicks + 5);
+    return w;
+  };
+  const chip = (w: ReturnType<typeof arena>, toShare: number) => w.boss!.hit(w.boss!.hp - w.boss!.maxHp * toShare, false, w);
+
+  it('with two modules, the boss gives up the other two and the weapon fires', () => {
+    const w = arena(['coil', 'piston']);
+    for (const share of [0.85, 0.65]) {
+      chip(w, share);
+      const item = w.pickups.items[w.pickups.count - 1]!;
+      Object.assign(w.players[0]!, { x: item.x, y: item.y });
+      run(w, 20);
+    }
+    expect(eventsOf(w, 'bossDroppedModule').map((e) => e.module)).toEqual(['lens', 'core']);
+    expect(w.sequence).not.toBeNull();
+    expect(w.boss!.hp).toBeGreaterThan(w.boss!.maxHp * 0.6);
+  });
+
+  it('offers another chance when a drop is missed', () => {
+    const w = arena(['coil', 'lens', 'core']);
+    Object.assign(w.players[0]!, { x: 60, y: 330 });
+    chip(w, 0.85);
+    w.pickups.count = 0;
+    chip(w, 0.65);
+    expect(eventsOf(w, 'bossDroppedModule').map((e) => e.module)).toEqual(['piston', 'piston']);
+  });
+
+  it('gives nothing to a team with fewer than two', () => {
+    const w = arena(['coil']);
+    chip(w, 0.2);
+    expect(eventsOf(w, 'bossDroppedModule')).toHaveLength(0);
+  });
+});

@@ -191,6 +191,11 @@ export class WorldView {
         fx.scorch(e.x, e.y, true);
         fx.shake(9);
         break;
+      case 'bossDroppedModule':
+        fx.sparks(e.x, e.y - 60, Math.PI / 2, 1, 18);
+        fx.shockwave(e.x, e.y, 0.9, 0xff8f33, 0.4);
+        fx.shake(3);
+        break;
       case 'bossDefeated': fx.explosion(e.x, e.y, 2.4); fx.shake(10); break;
       default: break;
     }

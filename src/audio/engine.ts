@@ -1,4 +1,6 @@
 import { ANNOUNCER_DEFAULTS, loadAnnouncerClip, renderAnnouncer, secondBeatSeconds } from './announcer';
+import { GAME_CONFIG } from '../config/game.config';
+import metalData from '../data/metal.json';
 import { SYNTH_RATE } from './dsp';
 import type { SongName } from './music';
 import type { RenderedAudio } from './render-worker';
@@ -33,6 +35,9 @@ export class AudioEngine {
   private readonly lastPlayed = new Map<SfxName, number>();
   private readonly voices = new Set<AudioBufferSourceNode>();
   private announcer: AudioBuffer | null = null;
+  /** The hidden mode's own shout, or null without a recording. */
+  private metalShout: AudioBuffer | null = null;
+  private metalSecondBeat = 0;
   private wanted: SongName | null = null;
   private current: { name: SongName; source: AudioBufferSourceNode; gain: GainNode } | null = null;
 
@@ -82,10 +87,15 @@ export class AudioEngine {
     this.startAnnouncer(0);
   }
 
-  /** Only HEAVY: the hidden mode finishes the name with a crash instead. */
-  playFirstWord(): void {
-    this.startAnnouncer(0);
-    this.shout?.source.stop(this.context.currentTime + this.announcerSecondBeat - 0.04);
+  /** Seconds from HEAVY to METAL. */
+  get metalBeat(): number {
+    return this.metalShout ? this.metalSecondBeat : this.announcerSecondBeat;
+  }
+
+  /** Shouts the hidden mode's name. Without its recording, only HEAVY, and a crash finishes it. */
+  playMetalShout(): void {
+    this.startAnnouncer(0, this.metalShout ?? this.announcer);
+    if (!this.metalShout) this.shout?.source.stop(this.context.currentTime + this.announcerSecondBeat - 0.04);
   }
 
   stopAnnouncer(): void {
@@ -94,10 +104,10 @@ export class AudioEngine {
     this.heldAt = null;
   }
 
-  private startAnnouncer(offset: number): void {
+  private startAnnouncer(offset: number, clip = this.announcer): void {
     this.stopAnnouncer();
-    if (!this.announcer || offset >= this.announcer.duration) return;
-    const source = this.playBuffer(this.announcer, { volume: 1.25 }, offset);
+    if (!clip || offset >= clip.duration) return;
+    const source = this.playBuffer(clip, { volume: 1.25 }, offset);
     this.shout = { source, startedAt: this.context.currentTime - offset };
   }
 
@@ -133,10 +143,11 @@ export class AudioEngine {
     this.applyGains(0.05);
     if (on && this.shout) {
       const at = this.context.currentTime - this.shout.startedAt;
+      this.heldClip = this.shout.source.buffer;
       this.stopAnnouncer();
       this.heldAt = at;
     } else if (!on && this.heldAt !== null) {
-      this.startAnnouncer(this.heldAt);
+      this.startAnnouncer(this.heldAt, this.heldClip);
     }
   }
 
@@ -158,6 +169,7 @@ export class AudioEngine {
   private shout: { source: AudioBufferSourceNode; startedAt: number } | null = null;
   /** Where the announcer clip stopped when the game was paused. */
   private heldAt: number | null = null;
+  private heldClip: AudioBuffer | null = null;
 
   private musicVolume = 0.7;
   private sfxVolume = 0.8;
@@ -213,6 +225,10 @@ export class AudioEngine {
       const clip = await loadAnnouncerClip(this.context);
       this.announcer = await renderAnnouncer(clip.buffer, ANNOUNCER_DEFAULTS);
       this.announcerSecondBeat = secondBeatSeconds(ANNOUNCER_DEFAULTS, clip.recorded);
+      const metal = await loadAnnouncerClip(this.context, GAME_CONFIG.metalAnnouncerPath);
+      if (!metal.recorded) return;
+      this.metalSecondBeat = secondBeatSeconds({ ...ANNOUNCER_DEFAULTS, secondBeatSeconds: metalData.announcerSecondBeatSeconds }, true);
+      this.metalShout = await renderAnnouncer(metal.buffer, ANNOUNCER_DEFAULTS);
     } catch (error) {
       console.error('Announcer could not be prepared.', error);
     }

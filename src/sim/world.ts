@@ -730,13 +730,32 @@ export class World {
       this.metalReward(x, y);
       return;
     }
+    const id = this.modules.nextReward(preferred, this.groundedModules());
+    if (id) this.dropPickup(id, x, y, Infinity, true);
+  }
+
+  private groundedModules(): ModuleId[] {
     const grounded: ModuleId[] = [];
     for (let i = 0; i < this.pickups.count; i++) {
       const kind = this.pickups.items[i]!.kind;
       if (isModule(kind)) grounded.push(kind);
     }
-    const id = this.modules.nextReward(preferred, grounded);
-    if (id) this.dropPickup(id, x, y, Infinity, true);
+    return grounded;
+  }
+
+  /** Whether the boss is holding modules this team can still win. */
+  get bossHasModules(): boolean {
+    return !this.metal && !this.breaker && !this.modules.complete && this.modules.count >= modulesData.bossDrops.minHeld;
+  }
+
+  /** The pads are behind the team by now, so a part-built set can still be finished here. */
+  dropMissingModule(x: number, y: number): void {
+    const grounded = this.groundedModules();
+    const id = MODULE_IDS.find((m) => !this.modules.has(m) && !grounded.includes(m));
+    if (!id || !this.bossHasModules) return;
+    const spot = this.freeSpotNear(x, y);
+    this.dropPickup(id, spot.x, spot.y, modulesData.dropTicks);
+    this.events.push({ type: 'bossDroppedModule', ...spot, module: id });
   }
 
   /** Modules mean nothing in metal mode, so a challenge pays out as a blast and some armor. */

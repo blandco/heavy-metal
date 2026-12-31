@@ -66,6 +66,7 @@ export class Boss implements Moving {
       landed = breakerBossDamage(this.hp, amount, world.breaker.bossDamage, cap);
       world.breaker.bossDamage += landed;
     }
+    const before = this.hp;
     const { dealt, killed } = applyDamage(this, landed);
     if (dealt > 0) this.flash = 3;
     if (killed) {
@@ -73,6 +74,11 @@ export class Boss implements Moving {
       world.score.kill(cfg.points);
       world.clearArena();
       world.events.push({ type: 'bossDefeated', x: this.x, y: this.y });
+    } else {
+      for (const share of modules.bossDrops.atHealth) {
+        const mark = this.maxHp * share;
+        if (before > mark && this.hp <= mark) world.dropMissingModule(this.x, this.y + 110);
+      }
     }
     return dealt;
   }

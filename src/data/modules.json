@@ -6,6 +6,7 @@
   "blastTileRadius": 150,
   "expiryGraceTicks": 90,
   "bossDamageCapFraction": 0.4,
+  "bossDrops": { "minHeld": 2, "atHealth": [0.88, 0.7, 0.5, 0.3] },
   "perks": {
     "coil": { "label": "Fire rate up", "fireIntervalScale": 0.8 },
     "lens": { "label": "Range up", "rangeScale": 1.4 },
