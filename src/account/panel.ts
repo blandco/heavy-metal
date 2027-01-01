@@ -102,21 +102,23 @@ function render(): void {
 const emailField = '<label>Email<input type="email" name="email" autocomplete="username" required></label>';
 const google = '<button type="button" data-do="google">Continue with Google</button><p class="or">or</p>';
 
+const privacy = '<p class="privacy"><a href="/privacy.html" target="_blank" rel="noopener">What we store, and how to delete it</a></p>';
+
 const VIEWS: Record<View, () => string> = {
   signIn: () => `<h2 id="account-title">Sign in</h2>
-    <p>Keep your scores, shafts and settings on every device. You can play without an account.</p>${google}
+    <p>Keep your scores, shafts and settings on every device. You can play without an account. Accounts are for players 13 and over, or older where your local law requires it.</p>${google}
     <form>${emailField}<label>Password<input type="password" name="password" autocomplete="current-password" required></label>
     <button type="submit">Sign in</button></form>
     <button type="button" class="plain" data-do="register">Create an account</button>
-    <button type="button" class="plain" data-do="reset">Forgot password</button>`,
+    <button type="button" class="plain" data-do="reset">Forgot password</button>${privacy}`,
   register: () => `<h2 id="account-title">Create an account</h2>
-    <p>We will email you a link to confirm your address. After that, sign in.</p>${google}
+    <p>We will email you a link to confirm your address. After that, sign in. Accounts are for players 13 and over, or older where your local law requires it.</p>${google}
     <form>${emailField}<label>Password, at least ${MIN_PASSWORD} characters<input type="password" name="password" autocomplete="new-password" minlength="${MIN_PASSWORD}" required></label>
     <button type="submit">Create account</button></form>
-    <button type="button" class="plain" data-do="signIn">I have an account</button>`,
+    <button type="button" class="plain" data-do="signIn">I have an account</button>${privacy}`,
   member: () => `<h2 id="account-title">Account</h2><p id="account-email"></p><p id="account-save"></p>
     <button type="button" data-do="signOut">Sign out</button>
-    <button type="button" class="plain danger" data-do="delete">Delete account</button>`,
+    <button type="button" class="plain danger" data-do="delete">Delete account</button>${privacy}`,
   delete: () => `<h2 id="account-title">Delete account</h2>
     <p>This deletes your account and its saved scores, shafts and settings on every device. It cannot be undone.</p>
     <form>${account.member?.password

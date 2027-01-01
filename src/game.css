@@ -40,3 +40,5 @@ html, body { margin: 0; height: 100%; background: #061016; overflow: hidden; }
 .account #account-email { overflow-wrap: anywhere; color: #86eadb; }
 .account #account-message { margin: 12px 0 0; color: #86eadb; }
 .account #account-message.failed { color: #ff8a80; }
+.account .privacy { margin: 12px 0 0; text-align: center; }
+.account a { color: #86eadb; }
