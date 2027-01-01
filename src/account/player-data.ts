@@ -1,4 +1,5 @@
-import { LEVELS, parseDeepest } from '../levels';
+import { LEVELS, creditBeaten, parseDeepest } from '../levels';
+import { joinNames, readNames } from '../names';
 import { MAX_SCORES, cleanScores, parseScores, type ScoreEntry } from '../scores';
 import { parseSettings, reloadSettings, sameSettings, settings, syncedPart, type SyncedSettings } from '../settings';
 import { readSaved, removeSaved, writeSaved } from '../storage';
@@ -9,13 +10,15 @@ export interface PlayerData {
   metalScores: ScoreEntry[];
   /** Index of the deepest shaft reached. Not capped to this build's shafts, so an old page can't undo progress. */
   deepest: number;
+  /** Bosses beaten, by name. */
+  beaten: string[];
   settings: SyncedSettings;
   /** Changed on this browser since it last reached the account. Never true of a guest, or of the account itself. */
   settingsChanged: boolean;
 }
 
 /** The saved format's version. Raise it when the shape changes. */
-export const DATA_VERSION = 1;
+export const DATA_VERSION = 2;
 export const MAX_DEEPEST = 99;
 
 const same = (a: ScoreEntry, b: ScoreEntry) => a.name === b.name && a.score === b.score && a.players === b.players;
@@ -41,7 +44,11 @@ export function mergePlayer(local: PlayerData, account: PlayerData): PlayerData 
     scores: mergeScores(local.scores, account.scores),
     metalScores: mergeScores(local.metalScores, account.metalScores),
     deepest: Math.max(local.deepest, account.deepest),
-    settings: local.settingsChanged ? local.settings : account.settings,
+    beaten: readNames(joinNames([...local.beaten, ...account.beaten])),
+    // A browser still holding settings from before avatars has no say in them.
+    settings: local.settingsChanged
+      ? { ...local.settings, avatar: local.settings.avatar ?? account.settings.avatar, unworn: local.settings.unworn ?? account.settings.unworn }
+      : account.settings,
     settingsChanged: local.settingsChanged || account.settingsChanged,
   };
 }
@@ -56,7 +63,7 @@ export function afterSync(now: PlayerData, sent: PlayerData, merged: PlayerData)
 export function samePlayer(a: PlayerData, b: PlayerData): boolean {
   const table = (t: ScoreEntry[]) => writeTable(mergeScores(t, []));
   return table(a.scores) === table(b.scores) && table(a.metalScores) === table(b.metalScores)
-    && a.deepest === b.deepest && sameSettings(a.settings, b.settings);
+    && a.deepest === b.deepest && joinNames(a.beaten) === joinNames(b.beaten) && sameSettings(a.settings, b.settings);
 }
 
 /** Each table is one line of text, because the database rules can only afford to check a full one that way. */
@@ -75,28 +82,42 @@ export const toAccount = (d: PlayerData) => ({
   scores: writeTable(d.scores),
   metalScores: writeTable(d.metalScores),
   deepest: d.deepest,
-  settings: d.settings,
+  beaten: joinNames(d.beaten),
+  settings: { ...d.settings, avatar: d.settings.avatar ?? 'diver', unworn: d.settings.unworn ?? '' },
 });
 
 /** Turns an account document into player data, ignoring anything malformed. */
 export function fromAccount(doc: Record<string, unknown>): PlayerData {
+  const deepest = wholeNumber(doc.deepest, MAX_DEEPEST);
   return {
     scores: readTable(doc.scores),
     metalScores: readTable(doc.metalScores),
-    deepest: wholeNumber(doc.deepest, MAX_DEEPEST),
+    deepest,
+    beaten: creditBeaten(doc.beaten, deepest),
     settings: syncedPart(parseSettings(JSON.stringify(doc.settings ?? {}))),
     settingsChanged: false,
   };
+}
+
+/** Combines this browser's progress with the saved document. `write` is what to save, or null if the account already has it all. */
+export function joinAccount(local: PlayerData, saved: Record<string, unknown> | undefined): { merged: PlayerData; write: ReturnType<typeof toAccount> | null } {
+  if (!saved) return { merged: local, write: toAccount(local) };
+  if (saved.version !== 1 && saved.version !== DATA_VERSION) throw new Error(`Saved data is version ${String(saved.version)}. Reload the page to update the game.`);
+  const account = fromAccount(saved);
+  const merged = mergePlayer(local, account);
+  return { merged, write: saved.version === DATA_VERSION && samePlayer(merged, account) ? null : toAccount(merged) };
 }
 
 const wholeNumber = (v: unknown, max: number) => (typeof v === 'number' && Number.isInteger(v) ? Math.max(0, Math.min(max, v)) : 0);
 
 /** Progress saved on this browser for a player, or for guests when `who` is null. */
 export function readLocal(who: string | null): PlayerData {
+  const deepest = parseDeepest(readSaved('deepest', who), MAX_DEEPEST);
   return {
     scores: parseScores(readSaved('scores', who)),
     metalScores: parseScores(readSaved('scores.metal', who)),
-    deepest: parseDeepest(readSaved('deepest', who), MAX_DEEPEST),
+    deepest,
+    beaten: creditBeaten(readSaved('beaten', who), deepest),
     settings: syncedPart(parseSettings(readSaved('settings', who))),
     settingsChanged: who !== null && readSaved('settingsChanged', who) === '1',
   };
@@ -109,6 +130,7 @@ export function writeLocal(who: string, d: PlayerData): boolean {
     writeSaved('scores', JSON.stringify(d.scores), who),
     writeSaved('scores.metal', JSON.stringify(d.metalScores), who),
     writeSaved('deepest', String(d.deepest), who),
+    writeSaved('beaten', joinNames(d.beaten), who),
     writeSaved('settings', JSON.stringify({ ...d.settings, quality, reducedEffects }), who),
   ].every(Boolean);
   if (d.settingsChanged) writeSaved('settingsChanged', '1', who);

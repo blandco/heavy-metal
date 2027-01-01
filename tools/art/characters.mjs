@@ -1,17 +1,20 @@
 import { DIRS } from './lib.mjs';
 import { addModel, ball, box, newSet, ring, rod, tube } from './sdf.mjs';
 
-const WALK_FRAMES = 8;
-const HERO = { w: 64, h: 64, ox: 32, oy: 42 };
-const yawOf = (i) => (i * Math.PI) / 4;
+export const WALK_FRAMES = 8;
+export const GUNS = ['rivet', 'cutter', 'heavyMetal'];
+export const HERO = { w: 64, h: 64, ox: 32, oy: 42 };
+export const yawOf = (i) => (i * Math.PI) / 4;
 
-function heroLegs(suit, phase, moving) {
+/** Where each foot is in a stride, so anything worn on one can follow it. */
+export const heroFeet = (phase, moving) => [-1, 1].map((side) => {
+  const a = phase + (side > 0 ? Math.PI : 0);
+  return { side, y: side * 6, swing: moving ? Math.sin(a) * 8 : side * 1.5, lift: moving ? Math.max(0, Math.cos(a)) * 5 : 0 };
+});
+
+export function heroLegs(suit, phase, moving) {
   const shapes = [ball('dark', 0, 0, 13, 6, 8, 5)];
-  for (const side of [-1, 1]) {
-    const a = phase + (side > 0 ? Math.PI : 0);
-    const swing = moving ? Math.sin(a) * 8 : side * 1.5;
-    const lift = moving ? Math.max(0, Math.cos(a)) * 5 : 0;
-    const y = side * 6;
+  for (const { side, y, swing, lift } of heroFeet(phase, moving)) {
     shapes.push(
       rod(suit, [0, side * 5, 13], [swing * 0.6 + 1.5, y, 7 + lift * 0.6], 4.4, 4.2),
       rod(suit, [swing * 0.6 + 1.5, y, 7 + lift * 0.6], [swing, y, 4 + lift], 4.2, 4.4),
@@ -22,25 +25,31 @@ function heroLegs(suit, phase, moving) {
   return shapes;
 }
 
-function heroTorso(suit, trim, helmet, gun) {
-  const shapes = [
-    ball(suit, 0, 0, 20, 8.5, 12, 9.5),
-    box(trim, 1, 0, 14, 7.5, 10, 1.8, 1.4),
-    // Air tanks and hose.
-    rod('teal', [-10, -5, 13], [-10, -5, 27], 4.3), rod('teal', [-10, 5, 13], [-10, 5, 27], 4.3),
-    ball('brass', -10, -5, 31.5, 2), ball('brass', -10, 5, 31.5, 2),
-    rod('dark', [-9, 0, 28], [-4, 5, 34], 1.5),
-    // Shoulders, collar and helmet.
-    ball(trim, 0, -12, 24, 5.8), ball(trim, 0, 12, 24, 5.8),
-    ring('brass', 1, 0, 27, 6.8, 2),
-    ball(helmet, 1, 0, 33, 8.6, 8.6, 8.2),
-    ball('glass', 5, 0, 33, 6, 6.6, 5.4),
-    ring('brass', 7.6, 0, 33, 5.6, 1.1, 'x'),
-    box('dark', 3, 0, 41, 3.4, 3.4, 1.8), ball('lamp', 7, 0, 41, 3.5),
-    // Arms.
-    rod(suit, [1, 12, 23], [6, 12, 17], 4.1), rod(suit, [6, 12, 17], [12, 9, 18], 3.7), ball('dark', 12.5, 8.5, 18, 3.6),
-    rod(suit, [1, -12, 23], [8, -9, 17], 4.1), rod(suit, [8, -9, 17], [15, 3, 17], 3.6), ball('dark', 15.5, 4, 17, 3.4),
-  ];
+/** The parts of a diver above the legs. They are kept apart so avatars can swap them. */
+export const heroBody = (suit, trim) => [
+  ball(suit, 0, 0, 20, 8.5, 12, 9.5),
+  box(trim, 1, 0, 14, 7.5, 10, 1.8, 1.4),
+  // Shoulders and collar.
+  ball(trim, 0, -12, 24, 5.8), ball(trim, 0, 12, 24, 5.8),
+  ring('brass', 1, 0, 27, 6.8, 2),
+  // Arms.
+  rod(suit, [1, 12, 23], [6, 12, 17], 4.1), rod(suit, [6, 12, 17], [12, 9, 18], 3.7), ball('dark', 12.5, 8.5, 18, 3.6),
+  rod(suit, [1, -12, 23], [8, -9, 17], 4.1), rod(suit, [8, -9, 17], [15, 3, 17], 3.6), ball('dark', 15.5, 4, 17, 3.4),
+];
+/** Air tanks and hose. */
+export const heroTanks = (mat) => [
+  rod(mat, [-10, -5, 13], [-10, -5, 27], 4.3), rod(mat, [-10, 5, 13], [-10, 5, 27], 4.3),
+  ball('brass', -10, -5, 31.5, 2), ball('brass', -10, 5, 31.5, 2),
+  rod('dark', [-9, 0, 28], [-4, 5, 34], 1.5),
+];
+export const heroHelmet = (mat) => [
+  ball(mat, 1, 0, 33, 8.6, 8.6, 8.2),
+  ball('glass', 5, 0, 33, 6, 6.6, 5.4),
+  ring('brass', 7.6, 0, 33, 5.6, 1.1, 'x'),
+];
+export const heroLamp = () => [box('dark', 3, 0, 41, 3.4, 3.4, 1.8), ball('lamp', 7, 0, 41, 3.5)];
+export function heroGun(gun) {
+  const shapes = [];
   if (gun === 'rivet') {
     shapes.push(
       box('steel', 12, 7, 19, 8, 2.8, 3), tube('dark', [18, 7, 19.5], [27, 7, 19.5], 2),
@@ -59,6 +68,15 @@ function heroTorso(suit, trim, helmet, gun) {
   }
   return shapes;
 }
+const heroTorso = (suit, trim, helmet, gun) => [...heroBody(suit, trim), ...heroTanks('teal'), ...heroHelmet(helmet), ...heroLamp(), ...heroGun(gun)];
+
+/** Collapsed diver, shown between death and respawn. */
+export const heroDown = (suit, head) => [
+  rod(suit, [-10, 0, 7], [6, 0, 7], 9), ...head, ring('brass', 7, 0, 7, 7, 1.8, 'x'),
+  rod(suit, [-14, -5, 5], [-25, -9, 4], 4.4), rod(suit, [-14, 5, 5], [-24, 11, 4], 4.4), ball('steel', -26, -9, 4, 4.8), ball('steel', -25, 11, 4, 4.8),
+  rod(suit, [2, 9, 6], [9, 18, 4], 3.8), rod(suit, [2, -9, 6], [-5, -17, 4], 3.8), box('steel', 14, 15, 3, 8, 2.4, 2.4, 0.8, 24),
+];
+export const DOWN_YAW = 0.35;
 
 export function buildHeroes() {
   const set = newSet();
@@ -69,14 +87,9 @@ export function buildHeroes() {
       for (let f = 0; f < WALK_FRAMES; f++) {
         addModel(set, `${hero}_legs_walk_${dir}_${f}`, heroLegs(suit, (f / WALK_FRAMES) * Math.PI * 2, true), opts);
       }
-      for (const gun of ['rivet', 'cutter', 'heavyMetal']) addModel(set, `${hero}_torso_${gun}_${dir}`, heroTorso(suit, trim, helmet, gun), opts);
+      for (const gun of GUNS) addModel(set, `${hero}_torso_${gun}_${dir}`, heroTorso(suit, trim, helmet, gun), opts);
     });
-    // Collapsed diver, shown between death and respawn.
-    addModel(set, `${hero}_down_0`, [
-      rod(suit, [-10, 0, 7], [6, 0, 7], 9), ball(helmet, 14, 1, 8, 8), ball('glass', 15, 2, 12, 5.5), ring('brass', 7, 0, 7, 7, 1.8, 'x'),
-      rod(suit, [-14, -5, 5], [-25, -9, 4], 4.4), rod(suit, [-14, 5, 5], [-24, 11, 4], 4.4), ball('steel', -26, -9, 4, 4.8), ball('steel', -25, 11, 4, 4.8),
-      rod(suit, [2, 9, 6], [9, 18, 4], 3.8), rod(suit, [2, -9, 6], [-5, -17, 4], 3.8), box('steel', 14, 15, 3, 8, 2.4, 2.4, 0.8, 24),
-    ], { ...HERO, yaw: 0.35 });
+    addModel(set, `${hero}_down_0`, heroDown(suit, [ball(helmet, 14, 1, 8, 8), ball('glass', 15, 2, 12, 5.5)]), { ...HERO, yaw: DOWN_YAW });
   }
   return set;
 }

@@ -22,8 +22,20 @@ All art loads from atlases in `public/atlases`. Replace a sheet, keep its frame 
 | `seam` | yes | Shaft Three: the same, in coal |
 | `bottom` | yes | Shaft Four: the same, in crystal |
 | `fx` | no | Bullets, flashes, explosions, smoke, glows |
+| `trophies` | no | One icon for each boss's trophy, 112x64 |
 
 Each lit atlas is three files: `name.png`, `name_n.png` and `name.json` (Phaser JSON hash). The normal map must have the same size and layout as the color sheet. To add an atlas, list it in `src/data/atlases.json`.
+
+## Avatars and trophies
+
+Signed-in players choose an avatar and wear trophies, so their diver is put together in the browser. `npm run art avatars` draws the pieces from `tools/art/avatars.mjs` into `public/atlases/avatars`, one for each avatar, each trophy and the plain `lamp`, plus `portraits` for the account screen.
+
+- A piece is drawn alone, without an outline, along with how far each pixel is from the camera. The game keeps the nearest pixel, then adds the creases and outline (`src/render/combine.ts`).
+- Avatars have every `hero1` frame, without the prefix. Trophies have `torso_{dir}` and `down_0`, which suit every avatar and gun. Boots give `legs` instead of `shapes`, so they get every `legs_` frame and follow the feet.
+- These are data files, not images, because some privacy browsers alter pixels read back from an image. They can't be painted by hand.
+- A trophy has to read from above at game size. Change the outline of the helmet or shoulders, or make it glow.
+
+Try every combination under "Player 1" at `/artroom.html`.
 
 Fonts are `public/fonts/small`, `medium`, `big` and `chrome`, each a PNG and BMFont XML. They hold capitals, digits and basic punctuation.
 
@@ -36,6 +48,10 @@ Fonts are `public/fonts/small`, `medium`, `big` and `chrome`, each a PNG and BMF
 - Normal maps: red is right, green is up, blue is toward the viewer. Flat is `#8080ff`.
 - A `_glow` frame holds only the pixels that light themselves, such as lamps and eyes. It has the same size as its base frame and is optional.
 - `#ff2a5f` pink-red belongs to enemy bullets. Do not use it anywhere else.
+
+## Site icon
+
+`npm run art icons` draws the diver's helmet to `public/favicon.png` and `public/apple-touch-icon.png`.
 
 ## Palette
 
@@ -57,6 +73,9 @@ Ramps run dark to light. The source is `tools/art/palette.mjs`.
 | brass | `#5b3c12` `#8f6420` `#c2913a` `#e6bd62` `#fbe6a6` | Helmets, fittings |
 | glass | `#062630` `#0c3a46` `#155565` `#3c98a0` `#d9f6ee` | Visors |
 | wood | `#38261a` `#5a3d28` `#7f5a3b` `#a27a52` `#c9a478` | Crates |
+| cobalt | `#14235a` `#213c94` `#335dcc` `#5b89ee` `#a9c6ff` | The Welder |
+| moss | `#1f3a14` `#34601f` `#50882d` `#79b046` `#bfdf8a` | The Prospector |
+| skin | `#6b3a26` `#96583a` `#bf7d55` `#dda27a` `#f3cba8` | The Prospector |
 | lamp | `#ffd873` `#ffe79c` `#fff3c4` `#fffbe6` `#ffffff` | Lamps (glows) |
 | eye | `#d11f2f` `#ff3b3b` `#ff6a4d` `#ff9c70` `#ffe0c0` | Machine eyes (glows) |
 | crystal | `#2aa7a5` `#4fd0c6` `#86eadb` `#bff8ec` `#ffffff` | Crystals (glows) |

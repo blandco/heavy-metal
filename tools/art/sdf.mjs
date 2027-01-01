@@ -74,7 +74,7 @@ function hash(x, y, z) {
 /**
  * Renders a list of shapes to a pixel sprite.
  * @param yaw facing angle in radians, clockwise on screen from east
- * @returns {{color: Sprite, normal: Sprite, glow: Sprite|null}}
+ * @returns {{color: Sprite, normal: Sprite, glow: Sprite|null, depth: Float32Array}} depth is the distance from the camera, Infinity where empty
  */
 export function renderModel(shapes, { w, h, ox = w / 2, oy = h / 2, yaw = 0, wear = 0.12, outline = true }) {
   const color = new Sprite(w, h);
@@ -153,7 +153,7 @@ export function renderModel(shapes, { w, h, ox = w / 2, oy = h / 2, yaw = 0, wea
     color.outline(INK);
   }
   fillNormals(color, normal);
-  return { color, normal, glow: glows ? glow : null };
+  return { color, normal, glow: glows ? glow : null, depth };
 }
 
 export function encodeNormal(x, y, z) {

@@ -90,6 +90,14 @@ function writeSheet(file, placed, width, height, pick, fill) {
   writeFileSync(file, PNG.sync.write(png));
 }
 
+/** Writes one sprite as a PNG of its own. */
+export function writeImage(file, sprite) {
+  const png = new PNG({ width: sprite.w, height: sprite.h });
+  png.data.set(sprite.data);
+  writeFileSync(file, PNG.sync.write(png));
+  console.log(`${file.split('/').at(-1)}: ${sprite.w}x${sprite.h}`);
+}
+
 /** Writes <name>.png and <name>.json (Phaser JSON hash), plus <name>_n.png when given normals. */
 export function writeAtlas(outDir, name, sprites, { width = 1024, normals = null } = {}) {
   mkdirSync(outDir, { recursive: true });

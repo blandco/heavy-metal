@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
 import type { Device } from '../input/input-hub';
 import { LEVELS } from '../levels';
+import { outfit } from '../render/outfit';
 import { themeOf } from '../render/theme';
 import { services } from '../services';
 import type { ClearBonus } from '../sim/scoring';
 import type { Carry, Mode } from '../sim/world';
+import { outfitNow, trophyOf, type Trophy } from '../trophies';
 import { COLOR, text } from './ui';
 
 export interface LiftRide {
@@ -15,6 +17,8 @@ export interface LiftRide {
   mode: Mode;
   bonus: ClearBonus | null;
   ranked: boolean;
+  /** Won for the first time in the shaft above. */
+  trophy: Trophy | null;
 }
 
 const TILE = 32;
@@ -22,7 +26,7 @@ const SPEED = 190;
 /** Presses left over from the fight must not skip it. */
 const GUARD_SECONDS = 0.8;
 const RIDE_SECONDS = 8;
-const RIDER_X = [308, 336];
+const RIDER_X = [298, 342];
 
 /** The ride between two shafts: what was earned, and what is waiting below. */
 export class LiftScene extends Phaser.Scene {
@@ -41,6 +45,8 @@ export class LiftScene extends Phaser.Scene {
     this.age = 0;
     this.leaving = false;
     services.input.settle();
+    // Usually done already. This is a second chance if the new trophy failed to load.
+    void outfit.prepare(this.textures, outfitNow());
     const from = LEVELS[ride.level - 1]!;
     const to = LEVELS[ride.level]!;
     this.cameras.main.setBackgroundColor(0x070b0f);
@@ -56,7 +62,7 @@ export class LiftScene extends Phaser.Scene {
     for (const x of [264, 376]) this.add.rectangle(x, 211, 2, 146, 0x3a414c);
     ride.carry.players.forEach((_, i) => {
       const x = ride.carry.players.length === 1 ? 320 : RIDER_X[i]!;
-      for (const part of ['legs_idle_s_0', 'torso_rivet_s', 'torso_rivet_s_glow']) this.add.image(x, 268, 'heroes', `hero${i + 1}_${part}`);
+      for (const part of ['legs_idle_s_0', 'torso_rivet_s', 'torso_rivet_s_glow']) this.add.image(x, 268, i === 0 ? outfit.atlas : 'heroes', `hero${i + 1}_${part}`);
     });
 
     text(this, 320, 22, ride.mode === 'metal' ? 'chrome' : 'big', 'Going down').setOrigin(0.5, 0);
@@ -66,6 +72,8 @@ export class LiftScene extends Phaser.Scene {
     text(this, 320, 114, 'medium', `Score ${carry.score}`, COLOR.orange).setOrigin(0.5, 0);
     text(this, 320, 308, 'medium', to.name, COLOR.white).setOrigin(0.5, 0);
     text(this, 320, 334, 'small', 'Armor refilled   Press start', COLOR.teal).setOrigin(0.5, 0);
+    const next = trophyOf(to.boss);
+    if (ride.trophy && next) text(this, 320, 347, 'small', `Next trophy: beat ${next.from}`, COLOR.orange).setOrigin(0.5, 0);
   }
 
   override update(_time: number, delta: number): void {

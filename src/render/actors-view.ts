@@ -11,6 +11,7 @@ import { BOSS_LOOKS } from './boss-looks';
 import { DEPTH, LIFT, actorDepth } from './depth';
 import { muzzleFrame } from './effects';
 import { ENEMY_LOOKS } from './enemy-looks';
+import { outfit } from './outfit';
 
 const LAMP = 0xffe9b0;
 const FLASH_SECONDS = 0.06;
@@ -32,10 +33,17 @@ export class PlayerView {
 
   constructor(scene: Phaser.Scene, private readonly id: number) {
     const { origin } = sprites.hero;
-    this.legs = new ActorSprite(scene, 'heroes', origin);
-    this.torso = new ActorSprite(scene, 'heroes', origin, false);
-    this.down = new ActorSprite(scene, 'heroes', origin);
+    const atlas = this.id === 0 ? outfit.atlas : 'heroes';
+    this.legs = new ActorSprite(scene, atlas, origin);
+    this.torso = new ActorSprite(scene, atlas, origin, false);
+    this.down = new ActorSprite(scene, atlas, origin);
     this.muzzle = scene.add.image(0, 0, 'fx', 'muzzle_n_0').setVisible(false);
+  }
+
+  /** Changes into the outfit as it is now. Otherwise a player keeps the one they arrived in. */
+  dress(): void {
+    if (this.id !== 0) return;
+    for (const part of [this.legs, this.torso, this.down]) part.use(outfit.atlas, sprites.hero.origin);
   }
 
   shot(): void {

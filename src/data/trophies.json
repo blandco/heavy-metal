@@ -1,0 +1,9 @@
+{
+  "trophies": [
+    { "boss": "dredger", "from": "the Brine Dredger", "name": "Dredger Plate", "spot": "helmet" },
+    { "boss": "foundryHeart", "from": "the Foundry Heart", "name": "Furnace Core", "spot": "chest" },
+    { "boss": "blindAuger", "from": "the Blind Auger", "name": "Drill Teeth", "spot": "shoulders" },
+    { "boss": "foreman", "from": "the Foreman", "name": "Foreman's Lamp", "spot": "lamp" }
+  ],
+  "plain": { "lamp": "lamp" }
+}

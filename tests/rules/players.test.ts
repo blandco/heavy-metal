@@ -13,10 +13,12 @@ afterAll(() => env.cleanup());
 
 const as = (uid: string, verified = true) => env.authenticatedContext(uid, { email_verified: verified }).firestore();
 const FULL = Array.from({ length: 10 }, (_, i) => ({ name: 'ANN', score: 9_999_999_990 + i, players: 2 }));
-const settings = { crt: false, mouseAim: true, music: 1, sfx: 0.35 };
+/** As many names as a list holds, each as long as they get. */
+const NAMES = Array.from({ length: 40 }, (_, i) => `b${'X'.repeat(21)}${String(i).padStart(2, '0')}`);
+const settings = { crt: false, mouseAim: true, music: 1, sfx: 0.35, avatar: 'prospector', unworn: NAMES.join(',') } as const;
 const player = (over: object = {}) => ({
   // Written by the game's own code, with both tables as full as they get.
-  ...toAccount({ scores: FULL, metalScores: FULL, deepest: 1, settings, settingsChanged: false }), updatedAt: serverTimestamp(), ...over,
+  ...toAccount({ scores: FULL, metalScores: FULL, deepest: 1, beaten: NAMES, settings, settingsChanged: false }), updatedAt: serverTimestamp(), ...over,
 });
 const save = (data: object, uid = 'ann', db = as('ann')) => setDoc(doc(db, 'players', uid), data);
 
@@ -29,7 +31,7 @@ describe('a player', () => {
   });
 
   it('can save tables of every size', async () => {
-    for (let n = 0; n <= 10; n++) await assertSucceeds(save({ ...player(), ...toAccount({ scores: FULL.slice(0, n), metalScores: FULL.slice(n), deepest: 0, settings, settingsChanged: false }) }));
+    for (let n = 0; n <= 10; n++) await assertSucceeds(save({ ...player(), ...toAccount({ scores: FULL.slice(0, n), metalScores: FULL.slice(n), deepest: 0, beaten: [], settings: { ...settings, unworn: '' }, settingsChanged: false }) }));
   });
 
   it('can check for data that does not exist yet', () => assertSucceeds(getDoc(doc(as('ann'), 'players', 'ann'))));
@@ -58,7 +60,13 @@ describe('everyone else', () => {
 describe('bad data is refused', () => {
   const bad: Record<string, object> = {
     'an extra field': { admin: true },
-    'another version': { version: 2 },
+    'the version before trophies': { version: 1 },
+    'a newer version': { version: 3 },
+    'an unknown avatar': { settings: { ...settings, avatar: 'robot' } },
+    'markup in a boss name': { beaten: 'dredger,<b>' },
+    'too many bosses': { beaten: [...NAMES, 'foreman'].join(',') },
+    'bosses that are not text': { beaten: ['dredger'] },
+    'a damaged list of trophies taken off': { settings: { ...settings, unworn: 'dredger,' } },
     'eleven scores': { scores: Array.from({ length: 11 }, () => 'ANN|5|1').join(',') },
     'a bad last score': { metalScores: 'ANN|5|1,ANN|x|1' },
     'a long name': { scores: 'ANNE|5|1' },

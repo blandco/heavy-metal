@@ -3,6 +3,7 @@ import { account } from '../account/account';
 import { closeAccountPanel, isAccountPanelOpen, openAccountPanel } from '../account/panel';
 import { GAME_CONFIG } from '../config/game.config';
 import titleLevel from '../data/levels/title.json';
+import { outfit } from '../render/outfit';
 import { WorldView } from '../render/world-view';
 import { applyDisplaySettings } from '../display';
 import { LEVELS, deepestReached } from '../levels';
@@ -10,12 +11,13 @@ import { MAX_SCORES, insertScore, loadScores, rankOf, saveScores } from '../scor
 import { services } from '../services';
 import { saveSettings, settings, type Quality } from '../settings';
 import { FixedStepper } from '../sim/stepper';
+import { outfitNow } from '../trophies';
 import { IDLE_INPUT } from '../sim/types';
 import { World } from '../sim/world';
 import type { Device } from '../input/input-hub';
 import type { GameResult, GameStart } from './game-scene';
 import { ImpactWords, type ImpactSpot } from './impact-words';
-import { COLOR, MenuList, text, type MenuItem } from './ui';
+import { COLOR, MenuList, text, trophyCard, type MenuItem } from './ui';
 
 /** Where the hidden mode's name hits the title screen. */
 const METAL_SPOTS: ImpactSpot[] = [
@@ -75,6 +77,8 @@ export class TitleScene extends Phaser.Scene {
   private metalWords!: ImpactWords;
   private shade!: Phaser.GameObjects.Rectangle;
   private onMain = false;
+  /** Start was chosen, and the outfit may still be on its way. */
+  private starting = false;
   /** The shaft to start from. */
   private shaft = 0;
   /** Ticks into the hidden mode's entrance, or null when it is not playing. */
@@ -107,12 +111,26 @@ export class TitleScene extends Phaser.Scene {
       signedIn = account.signedIn;
       if (this.onMain) this.showMain();
     });
+    this.starting = false;
+    // The diver in the backdrop changes as soon as a new look is ready.
+    outfit.onChange = () => {
+      this.view.actors.player(0).dress();
+      outfit.sweep(this.textures);
+    };
+    const undress = account.onChange(() => this.dress());
+    this.dress();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       unwatch();
+      undress();
+      outfit.onChange = () => {};
       closeAccountPanel();
       services.input.listenForWords(false);
     });
     this.showMain();
+  }
+
+  private dress(): void {
+    void outfit.prepare(this.textures, outfitNow());
   }
 
   /** The horns, or typing METAL. Doing it again goes back to normal. */
@@ -207,7 +225,10 @@ export class TitleScene extends Phaser.Scene {
         label: () => (metal ? 'Start loud' : 'Start'),
         choose: (e) => {
           services.audio.playAnnouncer();
-          this.scene.start('game', { devices: [e.device], mode: services.mode, level: this.shaft } satisfies GameStart);
+          if (this.starting) return;
+          this.starting = true;
+          const start = { devices: [e.device], mode: services.mode, level: this.shaft } satisfies GameStart;
+          void outfit.ready().then(() => this.scene.start('game', start));
         },
       },
     ];
@@ -216,7 +237,7 @@ export class TitleScene extends Phaser.Scene {
       ...shafts,
       { label: () => 'High scores', choose: () => this.showScores() },
       { label: () => 'Settings', choose: () => this.showSettings() },
-      { label: () => (account.signedIn ? 'Account' : 'Sign in'), choose: () => openAccountPanel() },
+      { label: () => (account.signedIn ? 'Account' : 'Sign in'), choose: () => openAccountPanel(() => this.dress()) },
     ], metal ? 20 : 96 / (4 + shafts.length));
     // The bigger metal title leaves no room for the help, which the normal title already shows.
     if (!metal) {
@@ -242,7 +263,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number): void {
-    const e = services.input.nextMenu();
+    const e = this.starting ? null : services.input.nextMenu();
     const typed = services.input.takeWord(METAL_WORD);
     if (isAccountPanelOpen()) {
       if (e?.action === 'back') closeAccountPanel();
@@ -354,7 +375,7 @@ export class ResultScene extends Phaser.Scene {
   }
 
   private heading(): void {
-    const { cleared, bonus, score, mode, ending } = this.result;
+    const { cleared, bonus, score, mode, ending, trophy } = this.result;
     const metal = mode === 'metal';
     const story = metal
       ? (cleared ? 'The mine is slag. They heard it on the surface.' : 'Not loud enough.')
@@ -365,6 +386,7 @@ export class ResultScene extends Phaser.Scene {
       text(this, 320, 87, 'small', `Clear ${bonus.clear}   Lives ${bonus.lives}   Time ${bonus.time}`, COLOR.teal).setOrigin(0.5, 0);
     }
     text(this, 320, 102, 'medium', `Score ${score}`, COLOR.orange).setOrigin(0.5, 0);
+    if (trophy) trophyCard(this, 84, 186, trophy);
   }
 
   private showEntry(): void {

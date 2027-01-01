@@ -58,11 +58,14 @@ Each kind of part has a rules entry and a look. For enemies and bosses the compi
 | Enemy | `data/enemies.json` | `sim/enemies`, then `BEHAVIORS` | `ENEMY_LOOKS` in `render/enemy-looks.ts` |
 | Challenge | `data/challenges.json` | `sim/challenges`, then `RULES` | `pad_{name}` in the `props` atlas; extra floor markings in `render/hazards-view.ts` |
 | Boss | `data/bosses.json` | extend `Boss` in `sim/bosses`, then `BOSSES` | `BOSS_LOOKS` in `render/boss-looks.ts` |
+| Trophy, one for each boss | `data/trophies.json`, in shaft order | none | `TROPHIES` in `tools/art/avatars.mjs`, then `npm run art avatars` |
 | Theme | `data/themes.json` | none | an atlas with the tile frames in `ART_GUIDE.md`, listed in `data/atlases.json` |
 | Song | none | `SONGS` in `audio/music.ts` | none |
 | Map letter | none | `ENTITIES` or `TILES` in `sim/level.ts` | `render/level-view.ts` for tiles |
 
 A boss gets more stages by returning `true` from `nextStage`. Draw a boss made of pieces with the `part(i)` argument of its look. The shared `Boss` class handles health, the HEAVY METAL damage cap and missing-module drops.
+
+Every boss gives a trophy, and the tests fail without one. Trophies only change how the diver looks. Each goes in a `spot`, and one shows in each spot at a time. Use up the empty spots first: boots, gloves, then back. After that, share one, and players choose between the two. Beaten bosses are saved by name, so never rename one.
 
 A theme atlas may include its own `pillar_0` or `crystal_{n}`. Anything it leaves out comes from `props`.
 

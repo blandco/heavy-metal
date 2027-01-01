@@ -4,10 +4,12 @@ Signing in is optional. Guests keep their progress in the browser and never cont
 
 - `src/storage.ts` keeps each player's progress apart in the browser.
 - `src/account/account.ts` decides who is playing and when to sync. `firebase.ts` is the only file that touches the SDK, and loads on demand.
-- `src/account/player-data.ts` merges a browser's progress with the account's. Scores and unlocks only ever add up; settings come from the account unless they were just changed here. Graphics quality and reduced effects stay on the device.
+- `src/account/player-data.ts` merges a browser's progress with the account's. Scores, unlocks and beaten bosses only ever add up; settings, including the avatar and any trophies taken off, come from the account unless they were just changed here. Graphics quality and reduced effects stay on the device.
 - `firestore.rules` allows each player their own `players/{uid}` document and nothing else. To change its shape, raise `DATA_VERSION` and update the rules and `tests/rules`.
 
-Scores come from the player's browser, so a player can fake their own. That only affects their own table. A shared leaderboard would need scores checked on a server.
+Bosses are stored by name in `beaten`. Names a build doesn't know are kept, so an old page can't drop a newer trophy. Progress saved before version 2 is credited with the bosses above its deepest shaft. Trophies go on by themselves, so only the ones taken off are stored, in `unworn`.
+
+Scores and trophies come from the player's browser, so a player can fake their own. That only affects what they see. A shared leaderboard would need scores checked on a server.
 
 ## Working on it
 

@@ -6,20 +6,22 @@ import { applyDisplaySettings, createGame } from '../display';
 import { InputHub } from '../input/input-hub';
 import { LIFT } from '../render/depth';
 import { LightRig } from '../render/lights';
+import { outfit } from '../render/outfit';
 import { WorldView } from '../render/world-view';
 import { BootScene } from '../scenes/boot-scene';
 import { HudScene } from '../scenes/hud-scene';
 import { text } from '../scenes/ui';
 import { services } from '../services';
-import { settings, type Quality } from '../settings';
+import { AVATARS, settings, type AvatarId, type Quality } from '../settings';
 import { FixedStepper } from '../sim/stepper';
 import { BEHAVIORS } from '../sim/enemies';
 import type { LevelData } from '../sim/level';
 import type { EnemyKind, SimEvent } from '../sim/types';
 import { VIEW_H, VIEW_W, World } from '../sim/world';
+import { TROPHIES, outfitParts, wornTrophies } from '../trophies';
 import { DebugPanel } from './debug-panel';
 
-const ATLASES = ['heroes', 'enemies', 'props', 'terrain', 'foundry', 'seam', 'bottom', 'fx'];
+const ATLASES = ['heroes', 'enemies', 'props', 'terrain', 'foundry', 'seam', 'bottom', 'fx', 'trophies'];
 /** The same room, dressed for each shaft. */
 const ROOMS: Record<string, LevelData> = {
   stage: artRoom,
@@ -74,6 +76,10 @@ class StageScene extends Phaser.Scene {
       this.scene.stop('hud');
     });
     $('info').textContent = 'Move and shoot with the normal controls. Player 2 stands still for comparison. Backtick opens the debug panel.';
+  }
+
+  dress(): void {
+    this.view.actors.player(0).dress();
   }
 
   spawn(kind: EnemyKind): void {
@@ -229,6 +235,23 @@ button('spawns', 'clear', () => {
   stage.world.boss = null;
   stage.world.clearEnemyBullets(false);
 });
+
+// Player 1's outfit. Like the rest of this page, nothing here is saved.
+const look = { avatar: AVATARS[0] as AvatarId, off: new Set(TROPHIES.map((t) => t.boss)) };
+const bosses = TROPHIES.map((t) => t.boss);
+outfit.onChange = () => game.scene.isActive('stage') && stage.dress();
+const dress = () => void outfit.prepare(game.textures, outfitParts(look.avatar, wornTrophies(bosses, [...look.off])));
+for (const id of AVATARS) button('outfit', id, () => {
+  look.avatar = id;
+  dress();
+});
+for (const t of TROPHIES) {
+  button('outfit', t.name, (b) => {
+    if (!look.off.delete(t.boss)) look.off.add(t.boss);
+    b.setAttribute('aria-pressed', String(!look.off.has(t.boss)));
+    dress();
+  }).setAttribute('aria-pressed', 'false');
+}
 
 $<HTMLInputElement>('ambient').addEventListener('input', (e) => (ambient = Number((e.target as HTMLInputElement).value)));
 // Changes here apply to this page only and are not saved.

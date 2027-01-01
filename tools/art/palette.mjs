@@ -27,6 +27,9 @@ export const RAMPS = {
   ice: ['#0d1630', '#182848', '#2a4470', '#4d739f', '#9fc4dc'],
   night: ['#0a0c1c', '#131730', '#1f2547', '#323a68', '#565f95'],
   glare: ['#7a5cf0', '#a78bff', '#cdbcff', '#eee6ff', '#ffffff'],
+  cobalt: ['#14235a', '#213c94', '#335dcc', '#5b89ee', '#a9c6ff'],
+  moss: ['#1f3a14', '#34601f', '#50882d', '#79b046', '#bfdf8a'],
+  skin: ['#6b3a26', '#96583a', '#bf7d55', '#dda27a', '#f3cba8'],
   hot: ['#d94a0a', '#ff7a1a', '#ffa63d', '#ffd873', '#fff6d0'],
 };
 /** These ramps light themselves: they are copied to the matching _glow frame. */

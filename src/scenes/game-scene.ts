@@ -3,14 +3,17 @@ import { GameAudio } from '../audio/game-audio';
 import playerData from '../data/player.json';
 import { DebugPanel } from '../debug/debug-panel';
 import type { Device } from '../input/input-hub';
-import { LEVELS, recordReached } from '../levels';
+import { LEVELS, recordReached, recordWin } from '../levels';
 import { LIFT } from '../render/depth';
+import { loadPart } from '../render/avatar-parts';
+import { outfit } from '../render/outfit';
 import { WorldView } from '../render/world-view';
 import { services } from '../services';
 import { TICK_RATE } from '../sim/constants';
 import { FixedStepper } from '../sim/stepper';
 import type { PlayerInput } from '../sim/types';
 import { World, type Carry, type Mode } from '../sim/world';
+import { outfitNow, trophyOf, type Trophy } from '../trophies';
 import type { HudScene } from './hud-scene';
 import type { LiftRide } from './lift-scene';
 
@@ -28,6 +31,8 @@ export interface GameResult {
   ending: string;
   /** False once debug commands were used, which keeps the run off the score table. */
   ranked: boolean;
+  /** Won for the first time on this shaft. */
+  trophy: Trophy | null;
 }
 
 export interface GameStart {
@@ -53,6 +58,8 @@ export class GameScene extends Phaser.Scene {
   private endLeft = 0;
   private levelIndex = 0;
   private ranked = true;
+  private trophy: Trophy | null = null;
+  private won = false;
   /** Players whose controller has gone. */
   private lost = new Set<number>();
   /** Those we have already paused for, so it happens once and not on every frame. */
@@ -70,6 +77,12 @@ export class GameScene extends Phaser.Scene {
     this.ranked = data.ranked ?? true;
     if (this.ranked) recordReached(this.levelIndex);
     this.world = new World(LEVELS[this.levelIndex]!, 1, (Math.random() * 2 ** 31) | 0, data.mode, data.carry);
+    this.trophy = null;
+    this.won = false;
+    outfit.sweep(this.textures);
+    // Fetched early, so a trophy won here can be put on at once.
+    const prize = trophyOf(LEVELS[this.levelIndex]!.boss);
+    if (prize && outfitNow()) loadPart(prize.boss).catch(() => {});
     this.view = new WorldView(this, this.world);
     this.stepper = new FixedStepper();
     this.sound_ = new GameAudio(audio);
@@ -164,10 +177,22 @@ export class GameScene extends Phaser.Scene {
     // The HUD is a separate scene that may still be starting on the first frame.
     if (this.scene.isActive('hud')) this.hud.refresh(alpha, dt);
 
+    if (world.status === 'cleared' && !this.won) this.win();
     if (world.status === 'gameover' || world.status === 'cleared') {
       this.endLeft -= dt;
       if (this.endLeft <= 0) this.finish();
     }
+  }
+
+  /** Saved as soon as the shaft is clear, in case the page is closed before the results. Debug commands win nothing. */
+  private win(): void {
+    this.won = true;
+    if (!this.ranked || this.debug.used) return;
+    this.trophy = trophyOf(recordWin(this.levelIndex) ?? undefined) ?? null;
+    if (!this.trophy) return;
+    this.hud.showTrophy(this.trophy);
+    // Ready to wear by the time the ride down begins.
+    void outfit.prepare(this.textures, outfitNow());
   }
 
   private readMenu(): void {
@@ -204,11 +229,11 @@ export class GameScene extends Phaser.Scene {
     if (cleared && below < LEVELS.length) {
       // Reached, even if they stop here. Debug commands don't open anything.
       if (ranked) recordReached(below);
-      this.scene.start('lift', { level: below, carry: world.pack(), devices: this.devices, mode, bonus: world.bonus, ranked } satisfies LiftRide);
+      this.scene.start('lift', { level: below, carry: world.pack(), devices: this.devices, mode, bonus: world.bonus, ranked, trophy: this.trophy } satisfies LiftRide);
       return;
     }
     const result: GameResult = {
-      cleared, score: world.score.value, mode, players: world.players.length, bonus: world.bonus, ending: world.level.data.outro ?? '', ranked,
+      cleared, score: world.score.value, mode, players: world.players.length, bonus: world.bonus, ending: world.level.data.outro ?? '', ranked, trophy: this.trophy,
     };
     this.scene.start('result', result);
   }

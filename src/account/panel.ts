@@ -1,11 +1,12 @@
 import { services } from '../services';
 import { account, type SaveState } from './account';
+import { AvatarPicker } from './avatar-picker';
 
 type View = 'signIn' | 'register' | 'member' | 'delete';
 
 const MIN_PASSWORD = 10;
 const SAVE_TEXT: Record<SaveState, string> = {
-  saved: 'Your scores, shafts and settings are saved to your account.',
+  saved: 'Your scores, shafts, trophies and settings are saved to your account.',
   saving: 'Saving…',
   waiting: 'Saved on this device. It will reach your account when you are back online.',
 };
@@ -29,12 +30,15 @@ const CANCELLED = new Set(['auth/popup-closed-by-user', 'auth/cancelled-popup-re
 let dialog: HTMLDialogElement | null = null;
 let view: View = 'signIn';
 let busy = false;
+let picker: AvatarPicker | null = null;
+let onAvatar = (): void => {};
 
 export const isAccountPanelOpen = (): boolean => dialog !== null;
 
-/** Email and passwords need a real form, so this sits above the canvas as an HTML dialog. */
-export function openAccountPanel(): void {
+/** Email and passwords need a real form, so this sits above the canvas as an HTML dialog. Calls back when the avatar changes. */
+export function openAccountPanel(avatarChanged: () => void): void {
   if (dialog) return;
+  onAvatar = avatarChanged;
   services.input.releaseAll();
   view = account.signedIn ? 'member' : 'signIn';
   busy = false;
@@ -61,6 +65,7 @@ export function closeAccountPanel(): void {
   if (!dialog) return;
   const panel = dialog;
   dialog = null;
+  picker = null;
   unwatch();
   panel.remove();
   services.input.releaseAll();
@@ -72,6 +77,7 @@ function onAccountChange(): void {
   else if (view === 'member') {
     find('#account-save').textContent = SAVE_TEXT[account.saveState];
     find('#account-email').textContent = account.member?.email ?? '';
+    picker?.refresh();
   }
 }
 
@@ -89,6 +95,8 @@ function render(): void {
   if (!dialog) return;
   // Every string here is fixed text. Anything from the account goes in through textContent.
   dialog.innerHTML = VIEWS[view]() + '<p id="account-message" role="status"></p><button type="button" class="plain" data-do="close">Close</button>';
+  picker = view === 'member' ? new AvatarPicker(() => onAvatar()) : null;
+  if (picker) find('#account-save').after(picker.element);
   if (view === 'member') onAccountChange();
   for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-do]')) button.onclick = () => ACTIONS[button.dataset.do!]!();
   const form = dialog.querySelector('form');
@@ -104,9 +112,10 @@ const google = '<button type="button" data-do="google">Continue with Google</but
 
 const privacy = '<p class="privacy"><a href="/privacy.html" target="_blank" rel="noopener">What we store, and how to delete it</a></p>';
 
+// The member view starts on its heading, so a held Enter key can't press the first avatar.
 const VIEWS: Record<View, () => string> = {
   signIn: () => `<h2 id="account-title">Sign in</h2>
-    <p>Keep your scores, shafts and settings on every device. You can play without an account. Accounts are for players 13 and over, or older where your local law requires it.</p>${google}
+    <p>Keep your scores, shafts and settings on every device, and wear the trophies you win from bosses. You can play without an account. Accounts are for players 13 and over, or older where your local law requires it.</p>${google}
     <form>${emailField}<label>Password<input type="password" name="password" autocomplete="current-password" required></label>
     <button type="submit">Sign in</button></form>
     <button type="button" class="plain" data-do="register">Create an account</button>
@@ -116,11 +125,11 @@ const VIEWS: Record<View, () => string> = {
     <form>${emailField}<label>Password, at least ${MIN_PASSWORD} characters<input type="password" name="password" autocomplete="new-password" minlength="${MIN_PASSWORD}" required></label>
     <button type="submit">Create account</button></form>
     <button type="button" class="plain" data-do="signIn">I have an account</button>${privacy}`,
-  member: () => `<h2 id="account-title">Account</h2><p id="account-email"></p><p id="account-save"></p>
+  member: () => `<h2 id="account-title" tabindex="-1" autofocus>Account</h2><p id="account-email"></p><p id="account-save"></p>
     <button type="button" data-do="signOut">Sign out</button>
     <button type="button" class="plain danger" data-do="delete">Delete account</button>${privacy}`,
   delete: () => `<h2 id="account-title">Delete account</h2>
-    <p>This deletes your account and its saved scores, shafts and settings on every device. It cannot be undone.</p>
+    <p>This deletes your account and its saved scores, shafts, trophies and settings on every device. It cannot be undone.</p>
     <form>${account.member?.password
       ? '<label>Your password<input type="password" name="password" autocomplete="current-password" required></label>'
       : '<p>Google will ask you to confirm it is you.</p>'}
@@ -193,8 +202,8 @@ function say(message: string, failed = false): void {
   line.classList.toggle('failed', failed);
 }
 
-/** Close always works, even while waiting. */
+/** Close always works, even while waiting. So does the avatar, which is saved here first. */
 function setBusy(on: boolean): void {
   busy = on;
-  for (const b of dialog?.querySelectorAll<HTMLButtonElement>('button:not([data-do=close])') ?? []) b.disabled = on;
+  for (const b of dialog?.querySelectorAll<HTMLButtonElement>('button:not([data-do=close], .avatar button)') ?? []) b.disabled = on;
 }

@@ -6,7 +6,7 @@ import type { Member } from './firebase';
 type Cloud = typeof import('./firebase');
 export type SaveState = 'saved' | 'saving' | 'waiting';
 
-const PROGRESS: SavedName[] = ['scores', 'scores.metal', 'deepest'];
+const PROGRESS: SavedName[] = ['scores', 'scores.metal', 'deepest', 'beaten'];
 const ALL: SavedName[] = [...PROGRESS, 'settings', 'settingsChanged', 'synced', 'pending'];
 /** Settings change in bursts, so wait for a pause before saving. */
 const SAVE_DELAY_MS = 1500;
@@ -123,7 +123,8 @@ class Account {
     writeSaved('pending', '1');
     clearTimeout(this.timer);
     this.timer = window.setTimeout(() => void this.sync(), SAVE_DELAY_MS);
-    this.setState('saving');
+    // Without a member yet, nothing can be sent.
+    this.setState(this.member ? 'saving' : 'waiting');
   }
 
   /** One at a time. A change during a sync starts another. */

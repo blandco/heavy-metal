@@ -5,7 +5,7 @@ import {
   sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut, type User,
 } from 'firebase/auth';
 import { connectFirestoreEmulator, deleteDoc, doc, getDoc, getFirestore, runTransaction, serverTimestamp } from 'firebase/firestore/lite';
-import { DATA_VERSION, fromAccount, mergePlayer, samePlayer, toAccount, type PlayerData } from './player-data';
+import { joinAccount, type PlayerData } from './player-data';
 import { FIREBASE_CONFIG } from '../config/firebase.config';
 
 // Loaded only once someone signs in or opens the sign-in panel, so guests never download it.
@@ -103,10 +103,8 @@ export async function syncPlayer(uid: string, local: PlayerData, syncedBefore: b
   if (syncedBefore && !(await getDoc(ref)).exists() && (await accountIsGone())) return null;
   return runTransaction(db, async (tx) => {
     const saved = (await tx.get(ref)).data();
-    if (saved && saved.version !== DATA_VERSION) throw new Error(`Saved data is version ${saved.version}. Reload the page to update the game.`);
-    const account = saved ? fromAccount(saved) : null;
-    const merged = account ? mergePlayer(local, account) : local;
-    if (!account || !samePlayer(merged, account)) tx.set(ref, { ...toAccount(merged), updatedAt: serverTimestamp() });
+    const { merged, write } = joinAccount(local, saved);
+    if (write) tx.set(ref, { ...write, updatedAt: serverTimestamp() });
     return merged;
   });
 }

@@ -16,20 +16,28 @@ service cloud.firestore {
       return request.auth.token.email_verified == true;
     }
     function validPlayer(d) {
-      let fields = ['version', 'scores', 'metalScores', 'deepest', 'settings', 'updatedAt'];
+      let fields = ['version', 'scores', 'metalScores', 'deepest', 'beaten', 'settings', 'updatedAt'];
       return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
-        && d.version == 1
+        && d.version == 2
         && validTable(d.scores) && validTable(d.metalScores)
         && d.deepest is int && d.deepest >= 0 && d.deepest <= 99
+        && validNames(d.beaten)
         && validSettings(d.settings)
         && d.updatedAt == request.time;
     }
     function validSettings(s) {
-      let fields = ['crt', 'mouseAim', 'music', 'sfx'];
+      let fields = ['crt', 'mouseAim', 'music', 'sfx', 'avatar', 'unworn'];
       return s is map && s.keys().hasOnly(fields) && s.keys().hasAll(fields)
         && s.crt is bool && s.mouseAim is bool
         && s.music is number && s.music >= 0 && s.music <= 1
-        && s.sfx is number && s.sfx >= 0 && s.sfx <= 1;
+        && s.sfx is number && s.sfx >= 0 && s.sfx <= 1
+        && s.avatar in ['diver', 'welder', 'prospector']
+        && validNames(s.unworn);
+    }
+    // Up to forty boss names as text, like "dredger,foreman". Checked by shape, so a new boss needs no change here.
+    function validNames(t) {
+      return t is string && t.size() <= 1000
+        && t.matches('^([A-Za-z][A-Za-z0-9]{0,23}(,[A-Za-z][A-Za-z0-9]{0,23}){0,39})?$');
     }
     // Up to ten runs as text, like "ANN|54000|1,BOB|32000|2". One pattern checks the whole table:
     // checking a list entry by entry runs past the limit of 1000 expressions.

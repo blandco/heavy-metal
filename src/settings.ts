@@ -1,6 +1,10 @@
+import { joinNames, readNames } from './names';
 import { progressChanged, readSaved, writeSaved } from './storage';
 
 export type Quality = 'low' | 'medium' | 'high';
+
+export const AVATARS = ['diver', 'welder', 'prospector'] as const;
+export type AvatarId = (typeof AVATARS)[number];
 
 export interface Settings {
   quality: Quality;
@@ -10,12 +14,16 @@ export interface Settings {
   mouseAim: boolean;
   music: number;
   sfx: number;
+  /** Null until chosen, so a browser that never chose can't undo a choice made elsewhere. */
+  avatar: AvatarId | null;
+  /** Trophies taken off, as a line of boss names. Null until one has been. */
+  unworn: string | null;
 }
 
 const DEFAULTS: Settings = {
   quality: 'high', crt: false,
   reducedEffects: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
-  mouseAim: false, music: 0.7, sfx: 0.8,
+  mouseAim: false, music: 0.7, sfx: 0.8, avatar: null, unworn: null,
 };
 
 export const QUALITY = {
@@ -34,6 +42,8 @@ export function parseSettings(text: string | null): Settings {
     if (typeof saved !== 'object' || saved === null) return out;
     const s = saved as Record<string, unknown>;
     if (s.quality === 'low' || s.quality === 'medium' || s.quality === 'high') out.quality = s.quality;
+    out.avatar = AVATARS.find((a) => a === s.avatar) ?? null;
+    if (typeof s.unworn === 'string') out.unworn = joinNames(readNames(s.unworn));
     for (const k of ['crt', 'reducedEffects', 'mouseAim'] as const) if (typeof s[k] === 'boolean') out[k] = s[k];
     for (const k of ['music', 'sfx'] as const) {
       if (typeof s[k] === 'number' && Number.isFinite(s[k])) out[k] = Math.max(0, Math.min(1, s[k]));
@@ -47,10 +57,12 @@ export function parseSettings(text: string | null): Settings {
 export const settings: Settings = parseSettings(readSaved('settings'));
 
 /** The settings that follow a player between devices. Graphics quality and reduced effects suit the device, so they stay on it. */
-export type SyncedSettings = Pick<Settings, 'crt' | 'mouseAim' | 'music' | 'sfx'>;
-export const syncedPart = ({ crt, mouseAim, music, sfx }: SyncedSettings): SyncedSettings => ({ crt, mouseAim, music, sfx });
+export type SyncedSettings = Pick<Settings, 'crt' | 'mouseAim' | 'music' | 'sfx' | 'avatar' | 'unworn'>;
+export const syncedPart = ({ crt, mouseAim, music, sfx, avatar, unworn }: SyncedSettings): SyncedSettings =>
+  ({ crt, mouseAim, music, sfx, avatar, unworn });
 export const sameSettings = (a: SyncedSettings, b: SyncedSettings): boolean =>
-  a.crt === b.crt && a.mouseAim === b.mouseAim && a.music === b.music && a.sfx === b.sfx;
+  a.crt === b.crt && a.mouseAim === b.mouseAim && a.music === b.music && a.sfx === b.sfx
+  && a.avatar === b.avatar && a.unworn === b.unworn;
 
 export function saveSettings(): void {
   // Marked until it reaches the account. Comparing times instead would trust every device's clock.

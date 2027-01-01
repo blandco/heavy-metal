@@ -1,5 +1,7 @@
 import type Phaser from 'phaser';
 import { services } from '../services';
+import { currentOwner } from '../storage';
+import type { Trophy } from '../trophies';
 import type { MenuEvent } from '../input/input-hub';
 
 export const COLOR = { white: 0xffffff, dim: 0x8fa2a9, orange: 0xff8f33, teal: 0x86eadb, red: 0xff5a4d, ink: 0x0b1a24 } as const;
@@ -8,6 +10,16 @@ export type Font = 'small' | 'medium' | 'big' | 'chrome';
 /** Fonts are capitals only. */
 export function text(scene: Phaser.Scene, x: number, y: number, font: Font, value: string, tint: number = COLOR.white): Phaser.GameObjects.BitmapText {
   return scene.add.bitmapText(x, y, font, value.toUpperCase()).setTint(tint);
+}
+
+/** Announces a trophy just won. `y` is the top. */
+export function trophyCard(scene: Phaser.Scene, x: number, y: number, trophy: Trophy): void {
+  const hint = currentOwner() === null ? 'Sign in to wear it' : '';
+  scene.add.rectangle(x, y - 6, 136, hint ? 114 : 100, COLOR.ink, 0.8).setOrigin(0.5, 0);
+  text(scene, x, y, 'small', 'New trophy', COLOR.teal).setOrigin(0.5, 0);
+  scene.add.image(x, y + 44, 'trophies', trophy.boss);
+  text(scene, x, y + 78, 'small', trophy.name, COLOR.orange).setOrigin(0.5, 0);
+  text(scene, x, y + 92, 'small', hint).setOrigin(0.5, 0);
 }
 
 export interface MenuItem {

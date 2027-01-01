@@ -1,5 +1,6 @@
 // Draws every sprite and writes public/atlases and public/fonts. See ART_GUIDE.md.
 import { fileURLToPath } from 'node:url';
+import { buildAvatars, buildIcons } from './avatars.mjs';
 import { buildBottom } from './bottom.mjs';
 import { buildEnemies, buildHeroes } from './characters.mjs';
 import { buildFoundry } from './foundry.mjs';
@@ -12,12 +13,16 @@ import { buildTerrain } from './terrain.mjs';
 const atlases = fileURLToPath(new URL('../../public/atlases', import.meta.url));
 const fonts = fileURLToPath(new URL('../../public/fonts', import.meta.url));
 
+const site = fileURLToPath(new URL('../../public', import.meta.url));
+
 const lit = (name, build) => () => {
   const set = build();
   writeAtlas(atlases, name, set.color, { width: 2048, normals: set.normal });
 };
 const SHEETS = {
   heroes: lit('heroes', buildHeroes),
+  avatars: () => buildAvatars(atlases),
+  icons: () => buildIcons(site),
   enemies: lit('enemies', buildEnemies),
   props: lit('props', buildProps),
   terrain: lit('terrain', buildTerrain),

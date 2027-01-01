@@ -11,8 +11,9 @@ import { DIR_VECTORS } from '../sim/directions';
 import { MODULE_IDS, type ModuleId } from '../sim/modules';
 import type { SimEvent } from '../sim/types';
 import { VIEW_H, VIEW_W, isModule, type World } from '../sim/world';
+import type { Trophy } from '../trophies';
 import { SequenceView } from './sequence-view';
-import { COLOR, text } from './ui';
+import { COLOR, text, trophyCard } from './ui';
 
 const RETICLE_DISTANCE = 56;
 const SLOT_GAP = 26;
@@ -90,6 +91,11 @@ export class HudScene extends Phaser.Scene {
     this.toast.setText(message.toUpperCase());
     this.toastBack.setSize(this.toast.width + 14, 17).setOrigin(0.5);
     this.toastLeft = seconds;
+  }
+
+  /** Sits under SHAFT CLEAR. */
+  showTrophy(trophy: Trophy): void {
+    trophyCard(this, VIEW_W / 2, 184, trophy);
   }
 
   handle(e: SimEvent): void {

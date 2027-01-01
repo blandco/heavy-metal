@@ -17,7 +17,7 @@ const cloud = vi.hoisted(() => ({
   tell: (_: unknown) => {}, current: null as string | null,
 }));
 vi.mock('../src/account/firebase', async () => {
-  const { fromAccount, mergePlayer, samePlayer, toAccount } = await import('../src/account/player-data');
+  const { joinAccount } = await import('../src/account/player-data');
   const go = (uid: string | null) => {
     cloud.current = uid;
     cloud.tell(uid && { uid, email: `${uid}@example.com`, password: true });
@@ -44,9 +44,8 @@ vi.mock('../src/account/firebase', async () => {
         go(null);
         return null;
       }
-      const account = saved ? fromAccount(saved) : null;
-      const merged = account ? mergePlayer(local, account) : local;
-      if (!account || !samePlayer(merged, account)) cloud.saved.set(uid, toAccount(merged));
+      const { merged, write } = joinAccount(local, saved);
+      if (write) cloud.saved.set(uid, write);
       return merged;
     },
   };
@@ -325,5 +324,46 @@ describe('accounts', () => {
     await settle();
     expect(p.mine()).toEqual([70000]);
     expect(inAccount('ann')).toContain(70000);
+  });
+
+  it('a boss a guest beat reaches the account they sign in to, and not the next player', async () => {
+    const g = await open();
+    expect(g.recordWin(3)).toBe('foreman');
+    expect(g.recordWin(3)).toBeNull();
+    await signIn('ann');
+    await settle();
+    expect(cloud.saved.get('ann')!.beaten).toBe('foreman');
+    await g.account.signOut();
+    expect(g.beatenBosses()).toEqual([]);
+    await signIn('bob');
+    await settle();
+    expect(cloud.saved.get('bob')!.beaten).toBe('');
+  });
+
+  it('progress from before wins were saved counts as wins, and a new win adds to it', async () => {
+    store.set('hb.deepest', '2');
+    const g = await open();
+    expect(g.beatenBosses()).toEqual(['dredger', 'foundryHeart']);
+    expect(g.recordWin(1)).toBeNull();
+    expect(g.recordWin(2)).toBe('blindAuger');
+    expect(store.get('hb.beaten')).toBe('blindAuger,dredger,foundryHeart');
+    // The boss alone opens the next shaft, and reaching it is still saved.
+    expect(g.deepestReached()).toBe(3);
+    g.recordReached(3);
+    expect(store.get('hb.deepest')).toBe('3');
+  });
+
+  it('an avatar chosen on one device reaches another', async () => {
+    const a = await open();
+    await signIn('ann');
+    Object.assign(a.settings, { avatar: 'welder', unworn: 'dredger' });
+    a.saveSettings();
+    await settle();
+    store.clear();
+    cloud.current = null;
+    const b = await open();
+    await signIn('ann');
+    await settle();
+    expect(b.settings).toMatchObject({ avatar: 'welder', unworn: 'dredger' });
   });
 });
