@@ -24,7 +24,10 @@ export const RAMPS = {
   violet: ['#4a28a0', '#6a3fd0', '#8d62f0', '#b28cff', '#e2d2ff'],
   ember: ['#8a3a08', '#c25410', '#ee6a14', '#ff8f33', '#ffb45a'],
   aqua: ['#0f5a60', '#1f8d90', '#2aa7a5', '#4fd0c6', '#86eadb'],
+  ice: ['#0d1630', '#182848', '#2a4470', '#4d739f', '#9fc4dc'],
+  night: ['#0a0c1c', '#131730', '#1f2547', '#323a68', '#565f95'],
+  glare: ['#7a5cf0', '#a78bff', '#cdbcff', '#eee6ff', '#ffffff'],
   hot: ['#d94a0a', '#ff7a1a', '#ffa63d', '#ffd873', '#fff6d0'],
 };
 /** These ramps light themselves: they are copied to the matching _glow frame. */
-export const EMISSIVE = new Set(['lamp', 'eye', 'crystal', 'hot', 'fungus', 'violet', 'ember', 'aqua']);
+export const EMISSIVE = new Set(['lamp', 'eye', 'crystal', 'hot', 'fungus', 'violet', 'glare', 'ember', 'aqua']);

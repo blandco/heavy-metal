@@ -68,6 +68,7 @@ type Entity = { enemy: EnemyKind; tile?: string } | { pickup: PickupKind; tile?:
 export const ENTITIES: Record<string, Entity> = {
   B: { enemy: 'bearer' }, L: { enemy: 'lobber' }, M: { enemy: 'mite' },
   W: { enemy: 'walker' }, T: { enemy: 'turret' }, D: { enemy: 'drill' },
+  R: { enemy: 'mirror' }, E: { enemy: 'mender' }, H: { enemy: 'tether' }, O: { enemy: 'beacon' },
   G: { enemy: 'gas' }, U: { enemy: 'lurker' }, F: { enemy: 'flitter' }, S: { enemy: 'snuffer' },
   x: { enemy: 'powder' }, X: { enemy: 'powder', tile: '=' }, V: { enemy: 'powder', tile: '|' },
   r: { pickup: 'rivetGun' }, b: { pickup: 'brineCutter' }, d: { pickup: 'charges' }, h: { pickup: 'armor' },
@@ -127,6 +128,36 @@ export class Level {
     return !tile.solid && !tile.burns;
   }
 
+  /**
+   * Whether a tile can be reached from the start without blasting a wall. Crates
+   * and crystals don't count: any gun clears those. Nobody is ever put down
+   * outside this, or they could be sealed in with no charges left.
+   */
+  connected(col: number, row: number): boolean {
+    this.openFloor ??= this.findOpenFloor();
+    return this.openFloor[row * this.cols + col] === 1;
+  }
+
+  private openFloor: Uint8Array | null = null;
+
+  private findOpenFloor(): Uint8Array {
+    const out = new Uint8Array(this.rows * this.cols);
+    // The map as drawn, so walls blasted since make no difference.
+    const closed = (c: number, r: number) => c < 0 || r < 0 || c >= this.cols || r >= this.rows || '#%'.includes(this.data.rows[r]![c]!);
+    const queue = [(this.rows - 3) * this.cols + 10];
+    if (closed(10, this.rows - 3)) return out.fill(1);
+    out[queue[0]!] = 1;
+    for (let head = 0; head < queue.length; head++) {
+      const [c, r] = [queue[head]! % this.cols, Math.floor(queue[head]! / this.cols)];
+      for (const [nc, nr] of [[c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]] as const) {
+        if (closed(nc, nr) || out[nr * this.cols + nc]) continue;
+        out[nr * this.cols + nc] = 1;
+        queue.push(nr * this.cols + nc);
+      }
+    }
+    return out;
+  }
+
   /** Whether nothing solid stands between two points. */
   clearLine(x0: number, y0: number, x1: number, y1: number): boolean {
     const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 12);
@@ -156,6 +187,16 @@ export class Level {
     this.tiles[i] = ',';
     this.version++;
     return tile;
+  }
+
+  /** Something has landed here. Only ever on open floor. */
+  place(col: number, row: number, tile: string): boolean {
+    if (!this.safeAt(col, row)) return false;
+    const i = row * this.cols + col;
+    this.tiles[i] = tile;
+    this.hp[i] = TILES[tile]!.hp ?? 0;
+    this.version++;
+    return true;
   }
 
   /** Pushes a circle out of solid tiles, sliding along walls. */

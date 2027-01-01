@@ -359,7 +359,7 @@ export class ResultScene extends Phaser.Scene {
     const story = metal
       ? (cleared ? 'The mine is slag. They heard it on the surface.' : 'Not loud enough.')
       : (cleared ? ending : 'Below, the machines keep digging.');
-    text(this, 320, 24, metal ? 'chrome' : 'big', cleared ? 'Shaft clear' : 'Game over').setOrigin(0.5, 0);
+    text(this, 320, 24, metal ? 'chrome' : 'big', cleared ? 'Mine cleared' : 'Game over').setOrigin(0.5, 0);
     text(this, 320, 73, 'small', story).setOrigin(0.5, 0);
     if (bonus) {
       text(this, 320, 87, 'small', `Clear ${bonus.clear}   Lives ${bonus.lives}   Time ${bonus.time}`, COLOR.teal).setOrigin(0.5, 0);

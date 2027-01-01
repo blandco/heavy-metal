@@ -6,6 +6,8 @@ All art loads from atlases in `public/atlases`. Replace a sheet, keep its frame 
 
 `npm run art` models each sprite in 3D, renders it from above, and reduces it to the palette. It writes the color sheet, the matching normal map and the JSON. **It overwrites every atlas**, so once a sheet is hand-drawn, remove its line from `tools/art/build.mjs`.
 
+`npm run art seam fx` draws only the sheets you name.
+
 `node tools/art/preview.mjs out.png 3 'heroes:torso_rivet'` makes an enlarged contact sheet.
 
 ## Files
@@ -17,6 +19,8 @@ All art loads from atlases in `public/atlases`. Replace a sheet, keep its frame 
 | `props` | yes | Crystals, crates, modules, pickups, pads, pipes, the cannon |
 | `terrain` | yes | Floors, walls, rubble |
 | `foundry` | yes | Shaft Two: its tileset, machines, challenge props and boss |
+| `seam` | yes | Shaft Three: the same, in coal |
+| `bottom` | yes | Shaft Four: the same, in crystal |
 | `fx` | no | Bullets, flashes, explosions, smoke, glows |
 
 Each lit atlas is three files: `name.png`, `name_n.png` and `name.json` (Phaser JSON hash). The normal map must have the same size and layout as the color sheet. To add an atlas, list it in `src/data/atlases.json`.
@@ -58,6 +62,15 @@ Ramps run dark to light. The source is `tools/art/palette.mjs`.
 | crystal | `#2aa7a5` `#4fd0c6` `#86eadb` `#bff8ec` `#ffffff` | Crystals (glows) |
 | danger | `#ff2a5f` `#ff5a86` `#ffffff` | Enemy bullets only |
 | hot | `#d94a0a` `#ff7a1a` `#ffa63d` `#ffd873` `#fff6d0` | Molten and powered parts (glows) |
+| coal | `#0a0b0f` `#14161c` `#20232b` `#323640` `#59606d` | Shaft Three floors and walls |
+| shale | `#12121c` `#1e1f30` `#2f3048` `#474a68` `#6f7495` | Shaft Three boss room |
+| ice | `#0d1630` `#182848` `#2a4470` `#4d739f` `#9fc4dc` | Shaft Four crystal floors, wall faces |
+| night | `#0a0c1c` `#131730` `#1f2547` `#323a68` `#565f95` | Shaft Four stone and metal |
+| fungus | `#12603e` `#1c8f5c` `#35c77c` `#7cf0a2` `#c9ffd4` | Glowing growths, nests (glows) |
+| violet | `#4a28a0` `#6a3fd0` `#8d62f0` `#b28cff` `#e2d2ff` | Snuffer, Shaft Four crystals (glows) |
+| ember | `#8a3a08` `#c25410` `#ee6a14` `#ff8f33` `#ffb45a` | Floor plates, arrows (glows) |
+| aqua | `#0f5a60` `#1f8d90` `#2aa7a5` `#4fd0c6` `#86eadb` | Floor plates (glows) |
+| glare | `#7a5cf0` `#a78bff` `#cdbcff` `#eee6ff` `#ffffff` | Enemy light: beacons, tethers, the Foreman (glows) |
 
 ## Frames
 
@@ -79,7 +92,7 @@ Ramps run dark to light. The source is `tools/art/palette.mjs`.
 | `crate_0`, `pillar_0`, `target_0` | 40x56 | 1 | 20, 34 |
 | `module_{coil, lens, piston, core}` | 40x40 | 1 | 20, 27 |
 | `pickup_{rivetGun, brineCutter, charges, armor}` | 40x40 | 1 | 20, 27 |
-| `pad_{shatter, nest, flood, cart, chain, lift, switches, overheat, done}` | 56x48 | 1 | 28, 28 |
+| `pad_{name of a challenge}`, `pad_done` | 56x48 | 1 | 28, 28 |
 | `charge_0` | 24x32 | 1 | 12, 22 |
 | `cannon_0` | 128x80 | 1 | center |
 | `pipe_v_0` | 40x128 | 1 | center |
@@ -104,6 +117,50 @@ The `foundry` atlas has the same tile frames in its own look, with floors `floor
 | `crucible_idle_{n}`, `crucible_cracked_{n}` | 144x128 | 4 each | 72, 80 |
 | `core_walk_{n}`, `core_enraged_{n}` | 96x96 | 6 each | 48, 62 |
 | `core_leap_0` | 96x96 | 1 | 48, 62 |
+
+The `seam` atlas has floors `floor_boards_{n}`, `floor_coal_{n}` and `floor_shale_{n}`, and these:
+
+| Frame name | Size | Count | Anchor |
+| --- | --- | --- | --- |
+| `auger_body_cracked_{n}` | 96x96 | 8 | 48, 60 |
+| `auger_body_plated_{n}` | 96x96 | 8 | 48, 60 |
+| `auger_head_{cracked or plated}_{0 to 15}_{n}` | 96x96 | 2; directions in sixteenths of a turn | 48, 60 |
+| `crystal_{n}` | 40x56 | 3 | 20, 34 |
+| `flitter_fly_{dir}_{n}` | 40x40 | 4 | 20, 26 |
+| `hive_{n}` | 64x64 | 4 | 32, 42 |
+| `lamp_off_0` | 40x56 | 1 | 20, 42 |
+| `lamp_on_0` | 40x56 | 1 | 20, 42 |
+| `lantern_0` | 48x64 | 1 | 24, 48 |
+| `lurker_walk_{dir}_{n}` | 64x64 | 4 | 32, 42 |
+| `pillar_0` | 40x56 | 1 | 20, 34 |
+| `plate_{0 to 3}_{on or off}` | 44x44 | 1 | 22, 24 |
+| `snuffer_aim_{dir}_0` | 64x72 | 1 | 32, 50 |
+| `snuffer_idle_{dir}_{n}` | 64x72 | 4 | 32, 50 |
+| `vent_0` | 40x40 | 1 | 20, 22 |
+
+The `bottom` atlas has floors `floor_crystal_{n}`, `floor_inlay_{n}` and `floor_vein_{n}`, and these:
+
+| Frame name | Size | Count | Anchor |
+| --- | --- | --- | --- |
+| `beacon_idle_0` | 56x72 | 1 | 28, 50 |
+| `beacon_turned_0` | 56x72 | 1 | 28, 50 |
+| `boulder_0` | 40x56 | 1 | 20, 34 |
+| `crystal_{n}` | 40x56 | 3 | 20, 34 |
+| `emitter_{dir}` | 64x64 | 1 | 32, 42 |
+| `mender_fly_{dir}_{n}` | 64x64 | 4 | 32, 42 |
+| `mind_fly_{n}` | 48x40 | 4 | 24, 26 |
+| `mirror_idle_{dir}_{n}` | 64x64 | 4 | 32, 42 |
+| `overseer_open_{n}` | 144x128 | 4 | 72, 80 |
+| `overseer_shield_{n}` | 144x128 | 4 | 72, 80 |
+| `pillar_0` | 40x56 | 1 | 20, 34 |
+| `prism_{dir}` | 56x64 | 1 | 28, 42 |
+| `receiver_off_0` | 56x72 | 1 | 28, 50 |
+| `receiver_on_0` | 56x72 | 1 | 28, 50 |
+| `rock_0` | 28x28 | 1 | 14, 18 |
+| `salvage_enraged_{n}` | 144x128 | 4 | 72, 80 |
+| `salvage_idle_{n}` | 144x128 | 4 | 72, 80 |
+| `tether_fly_{n}` | 40x40 | 4 | 20, 26 |
+| `wreck_{n}` | 72x70 | 4 | 36, 42 |
 
 `{gun}` is `rivet`, `cutter` or `heavyMetal`. Player 2 uses `hero2_` with the same names. Legs and torso are separate because aim and movement are independent; recoil and bobbing move the torso in code.
 
@@ -137,6 +194,7 @@ These are unlit and centered on their position. The game tints the white ones.
 | `warn` | 48x32 | 1 | yes |
 | `blast` | 192x192, radius 90 | 1 | yes |
 | `pour_{n}` | 62x64, tiles downward | 4 | no |
+| `cloud_{n}` | 148x148 | 3 | yes |
 | `white` | 8x8 | 1 | yes |
 | `spark` | 3x3 | 1 | yes |
 | `pixel` | 2x2 | 1 | yes |

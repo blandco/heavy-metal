@@ -7,13 +7,6 @@ import { Boss } from './boss';
 
 const { crucible, core, burstTicks } = data.foundryHeart;
 
-/** A strip of floor that slag is about to run down, or is running down. */
-export interface PourLane {
-  x: number;
-  width: number;
-  pouring: boolean;
-}
-
 /**
  * Stage 1, the Crucible: an armored furnace on rails. Shots barely scratch it
  * until a powder cart goes off beside it and cracks the armor.
@@ -23,9 +16,6 @@ export class FoundryHeart extends Boss {
   stage: 1 | 2 = 1;
   /** Ticks the armor stays open. */
   cracked = 0;
-  readonly lanes: PourLane[] = [];
-  /** Where the Core will land, while it is in the air. */
-  landing: { x: number; y: number } | null = null;
   /** Height above the floor, 0..1, for drawing the leap. */
   height = 0;
   private phase = 0;

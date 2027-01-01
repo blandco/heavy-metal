@@ -78,12 +78,14 @@ function bot(w: World, cache: Map<string, Int32Array>): PlayerInput {
   if (w.boss) goal = { x: w.boss.state === 'lock' || w.boss.state === 'charge' ? (w.boss.x > 320 ? 120 : 520) : w.boss.x, y: 240 };
   if (w.challenges.active && !w.challenges.ring && !lit && !step && w.challenges.showing === 0) goal = { x: 320, y: w.camY + 260 };
 
-  let target: { x: number; y: number } | null = w.boss;
+  // The Foreman's shield only opens to its own beacons.
+  let target: { x: number; y: number } | null = w.boss?.armored && w.plan.boss === 'foreman' ? null : w.boss;
   let best = 260;
   for (let i = 0; i < w.enemies.count; i++) {
     const e = w.enemies.items[i]!;
+    if (e.kind === 'wreck' || e.state === 'turned' || (e.kind === 'prism' && (e.dir === e.shots || e.timer > 0))) continue;
     if (e.kind === 'husk' || e.kind === 'hive' || (e.kind === 'gas' && !(w.challenges.active && nearHive(w, e))) || (e.kind === 'powder' && !w.challenges.active) || e.state === 'burrow' || e.state === 'warn' || !w.inView(e.x, e.y, 0)) continue;
-    const d = Math.hypot(e.x - p.x, e.y - p.y) - (e.challenge ? 400 : 0);
+    const d = Math.hypot(e.x - p.x, e.y - p.y) - (e.challenge ? 400 : e.kind === 'beacon' && w.boss ? 600 : 0);
     if (d < best) [best, target] = [d, e];
   }
   const input = { ...IDLE_INPUT, fire: true };

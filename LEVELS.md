@@ -22,7 +22,7 @@ The lift ride, carry-over, level select and ending all follow from that list.
 | `outro` | Shown on the ride down, or as the ending if it is the last level |
 | `parSeconds` | Time bonus target |
 | `zones` | Floor, ambient color and lamp strength from a row upward |
-| `waves` | Machines that enter from the top; `pack` sends several per column |
+| `waves` | Machines that enter from the top; `pack` sends several per column, `behind` brings them in from below |
 | `rows` | The map, top row first, 20 characters each |
 
 `fromRow` and `row` count from the bottom, where the players start.
@@ -35,6 +35,7 @@ The lift ride, carry-over, level select and ending all follow from that list.
 | `^ v < >` | conveyor | `=` and the pipe character | rail |
 | `x` | parked cart | `X` `V` | cart rolling on a rail: across, up and down |
 | `W T D` | walker, turret, drill | `B L M` | shieldbearer, slag lobber, spark mite |
+| `G U F S` | gas pocket, lurker, flitter, snuffer | `O R E H` | beacon, mirror, mender, tether (place two) |
 | `r b d h` | rivet gun, brine cutter, charges, armor | `1 2 3 4` | challenge pads |
 
 ## Map rules
@@ -42,6 +43,8 @@ The lift ride, carry-over, level select and ending all follow from that list.
 - The top 12 rows are the boss arena. Keep them free of pads.
 - The camera stops with a pad about six rows from the top of the view. Leave five open rows above it and four below.
 - Keep a route to every pad that breaks nothing and burns nobody. The test enforces this.
+- Give nothing away behind `%` that a player needs. Nobody is ever put down in a walled-off pocket.
+- Keep beacons out of the six rows around a pad, so a room has one problem at a time.
 - Every digit on the map needs an entry in `pads`.
 - Place each of the four pads twice, so a failed or skipped one is not the last chance.
 - The first four pads should all be reachable in about 90 seconds.
@@ -59,9 +62,13 @@ Each kind of part has a rules entry and a look. For enemies and bosses the compi
 | Song | none | `SONGS` in `audio/music.ts` | none |
 | Map letter | none | `ENTITIES` or `TILES` in `sim/level.ts` | `render/level-view.ts` for tiles |
 
-A boss gets more stages by returning `true` from `nextStage`. The shared `Boss` class handles health, the HEAVY METAL damage cap and missing-module drops.
+A boss gets more stages by returning `true` from `nextStage`. Draw a boss made of pieces with the `part(i)` argument of its look. The shared `Boss` class handles health, the HEAVY METAL damage cap and missing-module drops.
 
 A theme atlas may include its own `pillar_0` or `crystal_{n}`. Anything it leaves out comes from `props`.
+
+Light beams live in `world.beams`, rebuilt every tick. Call `world.shine` for one that stops at walls, and say whom it hurts. They are drawn for you.
+
+An enemy can name the only thing that hurts it with `onlyHurtBy`, block shots with `blocks`, and send them back with `reflects`.
 
 The rules in `src/sim` never import Phaser. They push events, and the view, HUD and audio react to them. A new event goes in `SimEvent` in `sim/types.ts`.
 

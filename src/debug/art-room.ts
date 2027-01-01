@@ -19,7 +19,7 @@ import type { EnemyKind, SimEvent } from '../sim/types';
 import { VIEW_H, VIEW_W, World } from '../sim/world';
 import { DebugPanel } from './debug-panel';
 
-const ATLASES = ['heroes', 'enemies', 'props', 'terrain', 'foundry', 'fx'];
+const ATLASES = ['heroes', 'enemies', 'props', 'terrain', 'foundry', 'seam', 'bottom', 'fx'];
 /** The same room, dressed for each shaft. */
 const ROOMS: Record<string, LevelData> = {
   stage: artRoom,
@@ -27,6 +27,16 @@ const ROOMS: Record<string, LevelData> = {
     ...artRoom, theme: 'foundry', boss: 'foundryHeart', pads: { 1: 'chain', 2: 'lift', 3: 'switches', 4: 'overheat' },
     zones: [{ fromRow: 0, floor: 'iron', ambient: '#5a5866', lamps: 1 }],
     rows: artRoom.rows.map((row, r) => (r === 6 ? '#.>>>..r.b.d.h.==X=#' : r === 11 ? '##....^^^..vvv....##' : row.replaceAll('~', 's'))),
+  },
+  'seam room': {
+    ...artRoom, theme: 'seam', boss: 'blindAuger', pads: { 1: 'lamps', 2: 'plates', 3: 'lantern', 4: 'brood' },
+    zones: [{ fromRow: 0, floor: 'coal', ambient: '#333850', lamps: 1.2 }],
+    rows: artRoom.rows.map((row) => row.replaceAll('~', '.')),
+  },
+  'bottom room': {
+    ...artRoom, theme: 'bottom', boss: 'foreman', pads: { 1: 'prisms', 2: 'pulse', 3: 'menders', 4: 'walls' },
+    zones: [{ fromRow: 0, floor: 'inlay', ambient: '#565a86', lamps: 1 }],
+    rows: artRoom.rows.map((row) => row.replaceAll('~', '.')),
   },
 };
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;

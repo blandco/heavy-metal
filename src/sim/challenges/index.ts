@@ -2,12 +2,13 @@ import data from '../../data/challenges.json';
 import type { ModuleId } from '../modules';
 import type { Player } from '../types';
 import type { World } from '../world';
+import { menders, prisms, pulse, walls } from './bottom';
 import { chain, lift, overheat, switches } from './foundry';
 import { cart, flood, nest, shatter } from './mine';
 import type { ChallengeRules } from './rules';
 import { brood, lamps, lantern, plates } from './seam';
 
-const RULES = { shatter, nest, flood, cart, chain, lift, switches, overheat, lamps, plates, lantern, brood } satisfies Record<string, ChallengeRules>;
+const RULES = { shatter, nest, flood, cart, chain, lift, switches, overheat, lamps, plates, lantern, brood, prisms, pulse, menders, walls } satisfies Record<string, ChallengeRules>;
 export type ChallengeKind = keyof typeof RULES;
 export const isChallenge = (kind: string): kind is ChallengeKind => kind in RULES;
 
@@ -58,6 +59,12 @@ export class Challenges {
   repeated = 0;
   /** The plate that is lit right now, or -1. */
   litPlate = -1;
+  /** What the light has to reach, and how long it has been there. */
+  target: { x: number; y: number; lit: number } | null = null;
+  /** How close the wreck is to waking, 0..1. */
+  rebuilt = 0;
+  /** The space left between closing walls. */
+  room: { left: number; top: number; right: number; bottom: number } | null = null;
   /** Where the next step is, when there is one place to be. */
   goal: { x: number; y: number } | null = null;
   // Scratch space for the rules of the running challenge.
@@ -134,6 +141,7 @@ export class Challenges {
     pad.tries++;
     this.elapsed = this.remaining = this.toSpawn = this.burns = this.showing = this.repeated = 0;
     this.litPlate = -1;
+    this.rebuilt = 0;
     this.standing = [];
     this.ticksLeft = data[pad.kind].ticks;
     this.hitsAtStart = totalHits(world.players);
@@ -144,7 +152,7 @@ export class Challenges {
   private finish(pad: Pad, won: boolean, world: World): void {
     this.active = null;
     this.ring = null;
-    this.goal = null;
+    this.goal = this.target = this.room = null;
     this.showing = 0;
     this.litPlate = -1;
     this.geysers.length = this.switches.length = this.lamps.length = this.plates.length = this.order.length = 0;

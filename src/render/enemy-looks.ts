@@ -116,6 +116,40 @@ export const ENEMY_LOOKS: Record<EnemyKind, Look> = {
     sprite.show(`hive_${Math.floor(e.anim / 9) % 4}`, x, y, actorDepth(y, f.camY), { glow: 0.9, flash: e.flash > 0 });
     f.rig.add(x, y - 8, 96, 0x37c47a, 1, 2.5);
   },
+  beacon(sprite, e, f, { x, y }) {
+    sprite.use('bottom', sprites.beacon.origin);
+    const turned = e.state === 'turned';
+    const on = turned || e.state === 'charge';
+    sprite.show(`beacon_${turned ? 'turned' : 'idle'}_0`, x, y, actorDepth(y, f.camY), { glow: on ? 1 : e.state === 'warn' ? 0.6 + flicker(f.time * 30) * 0.3 : 0.3, flash: e.flash > 0 });
+    f.rig.add(x, y - 24, on ? 130 : 60, turned ? 0xffd873 : 0xa78bff, on ? 1.4 : 0.6, 4);
+  },
+  mirror(sprite, e, f, { x, y }) {
+    sprite.use('bottom', sprites.machine.origin);
+    const aiming = e.state === 'aim';
+    sprite.show(`mirror_idle_${DIR_NAMES[e.dir]}_${Math.floor(e.anim / sprites.mirror.frameTicks) % sprites.mirror.frames}`, x, y, actorDepth(y, f.camY), { glow: aiming ? 0.7 + flicker(f.time * 32) * 0.3 : 0.7, flash: e.flash > 0 });
+    f.rig.add(x, y - 14, aiming ? 90 : 60, 0x86eadb, aiming ? 1 : 0.6, aiming ? 2 : 0.6);
+  },
+  mender(sprite, e, f, { x, y }) {
+    sprite.use('bottom', sprites.machine.origin);
+    sprite.show(`mender_fly_${DIR_NAMES[e.dir]}_${Math.floor(e.anim / sprites.mender.frameTicks) % sprites.mender.frames}`, x, Math.round(y + Math.sin(f.time * 4 + e.id) * 2), actorDepth(y, f.camY), { glow: 1, flash: e.flash > 0 });
+    f.rig.add(x, y - 14, e.link ? 96 : 60, 0x4fd0c6, e.link ? 1.1 : 0.6, 1.5);
+  },
+  tether(sprite, e, f, { x, y }) {
+    sprite.use('bottom', sprites.tether.origin);
+    sprite.show(`tether_fly_${Math.floor(e.anim / sprites.tether.frameTicks) % sprites.tether.frames}`, x, Math.round(y - sprites.tether.height), actorDepth(y, f.camY) + 1, { glow: 1, flash: e.flash > 0 });
+    f.rig.add(x, y - 10, 66, 0xa78bff, 0.9, 1.5);
+  },
+  prism(sprite, e, f, { x, y }) {
+    sprite.use('bottom', sprites.machine.origin);
+    sprite.show(`prism_${DIR_NAMES[e.dir]}`, x, y, actorDepth(y, f.camY), { glow: 1, flash: e.timer > 12 });
+    f.rig.add(x, y - 10, 100, 0x86eadb, 1, 5);
+  },
+  wreck(sprite, e, f, { x, y }) {
+    sprite.use('bottom', sprites.wreck.origin);
+    const { stages } = sprites.wreck;
+    sprite.show(`wreck_${Math.min(stages - 1, Math.floor((e.hp / e.maxHp) * stages))}`, x, y, actorDepth(y, f.camY), { glow: 0.8 + flicker(f.time * 12) * 0.2, shadow: 1.6 });
+    f.rig.add(x, y - 10, 120, 0xff7a1a, 0.5 + (e.hp / e.maxHp) * 0.9, 5);
+  },
   husk(sprite, e, f, { x, y }) {
     sprite.use('foundry', sprites.machine.origin);
     sprite.show('husk_0', x, y, actorDepth(y, f.camY), { glow: 0.6 + Math.sin(f.time * 5 + e.id) * 0.3, flash: e.flash > 0 });

@@ -17,13 +17,19 @@ export interface Behavior {
   touchHurts?(e: Enemy): boolean;
   /** Stops a shot without taking damage. */
   blocks?(e: Enemy, x: number, y: number): boolean;
+  /** A blocked shot comes back. Return false to only swallow it. */
+  reflects?(e: Enemy): boolean;
+  /** Beams pass over it. */
+  beamProof?: boolean;
+  /** Nothing hurts it. */
+  immune?: boolean;
   /** Only this kind of damage gets through. */
   onlyHurtBy?: DamageSource;
   /** Called when health runs out. Return true to stay in play. */
   onDeath?(e: Enemy, world: World, source: DamageSource): boolean;
 }
 
-export type DamageSource = 'shot' | 'superWeapon' | 'charge' | 'cart' | 'mite' | 'gas';
+export type DamageSource = 'shot' | 'superWeapon' | 'charge' | 'cart' | 'mite' | 'gas' | 'beam';
 
 export function setState(e: Enemy, state: Enemy['state'], timer: number): void {
   e.state = state;

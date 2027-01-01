@@ -77,7 +77,7 @@ export interface Charge extends Moving {
 /** Every machine with stats in enemies.json. */
 export type EnemyKind = keyof typeof enemyData;
 export type EnemyState =
-  | 'walk' | 'aim' | 'idle' | 'charge' | 'burst' | 'burrow' | 'warn' | 'surface' | 'dig' | 'roll' | 'fuse' | 'burn' | 'dive';
+  | 'walk' | 'aim' | 'idle' | 'charge' | 'burst' | 'burrow' | 'warn' | 'surface' | 'dig' | 'roll' | 'fuse' | 'burn' | 'dive' | 'turned';
 
 export interface Enemy extends Moving {
   id: number;
@@ -93,6 +93,8 @@ export interface Enemy extends Moving {
   /** Total distance or time, for animation. */
   anim: number;
   flash: number;
+  /** Id of the machine it works with, or 0. */
+  link: number;
   /** Spawned by the running challenge. */
   challenge: boolean;
 }
@@ -106,6 +108,23 @@ export interface Lob extends Moving {
   age: number;
   ticks: number;
   radius: number;
+  /** Rocks fall out of the roof and may stay where they land. */
+  rock: boolean;
+}
+
+/** A straight ray of light, drawn and judged for one tick. */
+export interface Beam {
+  x: number;
+  y: number;
+  x2: number;
+  y2: number;
+  width: number;
+  /** Only a thin line so far: about to come on. */
+  warning: boolean;
+  hurtsPlayers: boolean;
+  hurtsMachines: boolean;
+  /** Working for the players. */
+  turned: boolean;
 }
 
 export type PickupKind = ModuleId | 'rivetGun' | 'brineCutter' | 'charges' | 'armor';
@@ -138,6 +157,12 @@ export type SimEvent =
   /** Something has come in behind the team. */
   | { type: 'lurkerStir'; x: number; y: number }
   | { type: 'flitterDive'; x: number; y: number }
+  | { type: 'beamOn'; x: number; y: number }
+  /** A beacon has been turned against the machines. */
+  | { type: 'beaconTurned'; x: number; y: number }
+  | { type: 'shotReflected'; x: number; y: number }
+  | { type: 'prismTurned'; x: number; y: number }
+  | { type: 'rockFell'; x: number; y: number }
   | { type: 'lampLit'; x: number; y: number; left: number }
   | { type: 'lampOut'; x: number; y: number }
   /** The pattern being shown, then repeated. */

@@ -2,9 +2,11 @@ import type Phaser from 'phaser';
 import enemyData from '../data/enemies.json';
 import sprites from '../data/sprites.json';
 import { BlindAuger } from '../sim/bosses/blind-auger';
-import { FoundryHeart } from '../sim/bosses/foundry-heart';
+import type { Boss } from '../sim/bosses';
+import { Foreman } from '../sim/bosses/foreman';
 import { VIEW_H, type World } from '../sim/world';
 import { settings } from '../settings';
+import { BeamsView } from './beams-view';
 import { ActorSprite, flicker, lerp, type Frame } from './actor-sprite';
 import { DEPTH, actorDepth } from './depth';
 
@@ -28,6 +30,10 @@ export class HazardsView {
   private readonly clouds: Phaser.GameObjects.Image[];
   private readonly lamps: ActorSprite[];
   private readonly plates: ActorSprite[];
+  private readonly beams: BeamsView;
+  private readonly emitter: ActorSprite;
+  private readonly receiver: ActorSprite;
+  private readonly path: Phaser.GameObjects.Rectangle;
   private used = 0;
 
   constructor(scene: Phaser.Scene, private readonly world: World) {
@@ -39,6 +45,10 @@ export class HazardsView {
     this.pours = Array.from({ length: 5 * LANE_SEGMENTS }, () => scene.add.image(0, 0, 'fx', 'pour_0').setOrigin(0.5, 0).setDepth(DEPTH.groundFx + 0.2).setVisible(false));
     this.switches = Array.from({ length: 4 }, () => new ActorSprite(scene, 'foundry', sprites.switch.origin, false));
     this.generator = new ActorSprite(scene, 'foundry', sprites.generator.origin);
+    this.beams = new BeamsView(scene);
+    this.emitter = new ActorSprite(scene, 'bottom', sprites.machine.origin);
+    this.receiver = new ActorSprite(scene, 'bottom', sprites.beacon.origin);
+    this.path = scene.add.rectangle(0, 0, 640, 40, 0xff8f33).setOrigin(0, 0.5).setDepth(DEPTH.groundFx - 0.2).setVisible(false);
     // Unlit, so a cloud and its edge can be seen in the darkest room.
     this.clouds = Array.from({ length: CLOUDS }, () => scene.add.image(0, 0, 'fx', 'cloud_0').setVisible(false));
     this.lamps = Array.from({ length: 4 }, () => new ActorSprite(scene, 'seam', sprites.lantern.origin));
@@ -49,10 +59,17 @@ export class HazardsView {
     this.used = 0;
     const { challenges, enemies, lobs, boss } = this.world;
     // First, so a crowded floor can never leave it unmarked.
-    this.drawHeart(f, boss instanceof FoundryHeart ? boss : null);
+    this.drawBoss(f, boss);
+    this.beams.update(f);
     this.drawGas(f);
     if (boss instanceof BlindAuger) for (const w of boss.worms) if (w.state === 'warn') this.mark(f, w.heard.x, w.heard.y, 0.34, w.timer, 'blast');
     for (const g of challenges.geysers) this.mark(f, g.x, g.y, 0.6 + g.timer / 70, g.timer);
+    const drill = boss instanceof Foreman ? boss.drill : null;
+    this.path.setVisible(Boolean(drill && drill.warn > 0));
+    if (drill && drill.warn > 0) {
+      this.path.setPosition(0, drill.y).setAlpha(0.3 + flicker(f.time * 24) * 0.12);
+      for (const x of [110, 320, 530]) this.mark(f, x, drill.y, 0.8, drill.warn);
+    }
     for (let i = 0; i < enemies.count; i++) {
       const e = enemies.items[i]!;
       if (e.state !== 'fuse' || (e.kind !== 'powder' && e.kind !== 'mite')) continue;
@@ -104,14 +121,15 @@ export class HazardsView {
       if (i >= lobs.count) return;
       const l = lobs.items[i]!;
       const { x, y } = lerp(l, f.alpha);
-      const rise = Math.sin((l.age / l.ticks) * Math.PI) * 76;
-      image.setPosition(x, Math.round(y - rise)).setDepth(DEPTH.projectiles + 1).setScale(1 + rise / 170);
-      f.rig.add(x, y - rise * 0.4, 74, 0xff8a2a, 0.9, 1.5);
+      // Shells arc. Rocks drop straight from the roof.
+      const rise = l.rock ? (1 - (l.age / l.ticks) ** 2) * 230 : Math.sin((l.age / l.ticks) * Math.PI) * 76;
+      image.setTexture(l.rock ? 'bottom' : 'foundry', l.rock ? 'rock_0' : 'shell_0').setPosition(x, Math.round(y - rise)).setDepth(DEPTH.projectiles + 1).setScale(1 + rise / (l.rock ? 500 : 170));
+      if (!l.rock) f.rig.add(x, y - rise * 0.4, 74, 0xff8a2a, 0.9, 1.5);
     });
   }
 
-  private drawHeart(f: Frame, heart: FoundryHeart | null): void {
-    const lanes = heart?.lanes ?? [];
+  private drawBoss(f: Frame, boss: Boss | null): void {
+    const lanes = boss?.lanes ?? [];
     this.lanes.forEach((strip, i) => {
       const lane = lanes[i];
       strip.setVisible(Boolean(lane && !lane.pouring));
@@ -128,7 +146,7 @@ export class HazardsView {
       }
       strip.setPosition(lane.x, f.camY + 100).setSize(lane.width, VIEW_H - 100).setAlpha(0.3 + flicker(f.time * 24) * 0.12);
     });
-    if (heart?.landing) this.mark(f, heart.landing.x, heart.landing.y, 46 / BLAST_FRAME_RADIUS, heart.timer, 'blast');
+    if (boss?.landing) this.mark(f, boss.landing.x, boss.landing.y, 46 / BLAST_FRAME_RADIUS, boss.timer, 'blast');
   }
 
   private drawChallenge(f: Frame): void {
@@ -172,6 +190,17 @@ export class HazardsView {
       sprite.show(`plate_${i}_${on ? 'on' : 'off'}`, plate.x, plate.y, DEPTH.pad, { glow: 1 });
       f.rig.add(plate.x, plate.y, on ? 170 : 64, PLATE_LIGHTS[i]!, on ? 1.8 : 0.7, 6);
     });
+
+    const { target, direction } = this.world.challenges;
+    if (target && active?.kind === 'prisms') {
+      this.emitter.show(direction > 0 ? 'emitter_e' : 'emitter_w', direction > 0 ? 44 : 596, this.world.camY + 112, actorDepth(this.world.camY + 100, f.camY), { glow: 1 });
+      this.receiver.show(target.lit ? 'receiver_on_0' : 'receiver_off_0', target.x, target.y, actorDepth(target.y, f.camY), { glow: 1 });
+      f.rig.add(target.x, target.y - 14, 130, target.lit ? 0xffd873 : 0x4fd0c6, target.lit ? 1.7 : 1, 7);
+      if (!target.lit) this.pulse(f, target.x, target.y);
+    } else {
+      this.emitter.hide();
+      this.receiver.hide();
+    }
 
     if (!decoy) return this.generator.hide();
     if (active?.kind === 'lantern') {

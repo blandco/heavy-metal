@@ -1,5 +1,6 @@
 // Draws every sprite and writes public/atlases and public/fonts. See ART_GUIDE.md.
 import { fileURLToPath } from 'node:url';
+import { buildBottom } from './bottom.mjs';
 import { buildEnemies, buildHeroes } from './characters.mjs';
 import { buildFoundry } from './foundry.mjs';
 import { buildFont, buildFx } from './fx.mjs';
@@ -22,6 +23,7 @@ const SHEETS = {
   terrain: lit('terrain', buildTerrain),
   foundry: lit('foundry', buildFoundry),
   seam: lit('seam', buildSeam),
+  bottom: lit('bottom', buildBottom),
   fx: () => writeAtlas(atlases, 'fx', buildFx()),
   fonts() {
     writeFont(fonts, 'small', buildFont(1, '#ffffff', '#ffffff', false), { width: 128, advance: 6, lineHeight: 10 });

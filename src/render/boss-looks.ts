@@ -1,6 +1,7 @@
 import sprites from '../data/sprites.json';
 import type { Boss, BossId } from '../sim/bosses';
 import { BlindAuger } from '../sim/bosses/blind-auger';
+import { Foreman } from '../sim/bosses/foreman';
 import { FoundryHeart } from '../sim/bosses/foundry-heart';
 import { settings } from '../settings';
 import { flicker, lerp, type ActorSprite, type Frame } from './actor-sprite';
@@ -58,6 +59,45 @@ export const BOSS_LOOKS: Record<BossId, Look> = {
     sprite.show(leaping ? 'core_leap_0' : `core_${boss.enraged ? 'enraged' : 'walk'}_${Math.floor(boss.anim / fast) % look.frames}`, at, y - lift,
       actorDepth(y + 12, f.camY) + (leaping ? 5 : 0), { glow: 0.8 + flicker(f.time * 9) * 0.2, flash: flashing(boss, f), shadow: leaping ? 0 : 1.6 });
     f.rig.add(x, y - 16 - lift, boss.enraged ? 270 : 220, boss.enraged ? 0xffd873 : 0xff8a2a, boss.enraged ? 1.5 : 1.2, 8);
+  },
+  foreman(sprite, boss, f, part) {
+    if (!(boss instanceof Foreman)) return;
+    const { x, y } = lerp(boss, f.alpha);
+    const at = x + jitter(boss.state === 'burst' || boss.state === 'defeated' || boss.state === 'lock', f);
+    const flash = flashing(boss, f);
+    if (boss.stage === 3) {
+      const look = sprites.mind;
+      const up = look.height + Math.sin(f.time * 9) * 2;
+      sprite.use('bottom', look.origin);
+      sprite.show(`mind_fly_${Math.floor(boss.anim / look.frameTicks) % look.frames}`, at, Math.round(y - up), actorDepth(y, f.camY) + 1, { glow: 1, flash });
+      f.rig.add(x, y - up, boss.state === 'pant' ? 210 : 150, 0xcdbcff, 1.4, 8);
+      return;
+    }
+    const look = sprites.foreman;
+    const fast = boss.enraged || /track|lock|charge/.test(boss.state) ? look.fastFrameTicks : look.frameTicks;
+    const frame = Math.floor(boss.anim / fast) % look.frames;
+    sprite.use('bottom', look.origin);
+    if (boss.stage === 1) {
+      // The last second of a broken shield flickers back.
+      const open = boss.cracked > 0 && (boss.cracked > 60 || Math.floor(boss.cracked / 6) % 2 === 0 || settings.reducedEffects);
+      sprite.show(`overseer_${open ? 'open' : 'shield'}_${frame}`, at, y, actorDepth(y + 20, f.camY), { glow: 0.85 + flicker(f.time * 5) * 0.15, flash, shadow: 2 });
+      f.rig.add(x, y - 10, 220, open ? 0xffd873 : 0xa78bff, open ? 1.4 : 1.1, 8);
+      return;
+    }
+    sprite.show(`salvage_${boss.enraged ? 'enraged' : 'idle'}_${frame}`, at, y, actorDepth(y + 26, f.camY), { glow: 0.85 + flicker(f.time * 7) * 0.15, flash, shadow: 3 });
+    f.rig.add(x, y - 10, 220, boss.enraged ? 0xff7a1a : 0xffa63d, 1.2, 8);
+    f.rig.add(x, y + 50, 130, LAMP, 0.8, 6);
+    const { drill } = boss;
+    if (!drill || drill.warn > 0) return;
+    const auger = sprites.auger;
+    const dir = drill.way > 0 ? 0 : auger.dirs / 2;
+    drill.segments.forEach((s, i) => {
+      const spot = lerp(s, f.alpha);
+      const body = part(i);
+      body.use('seam', auger.origin);
+      body.show(i === 0 ? `auger_head_cracked_${dir}_${Math.floor(boss.anim / auger.fastSpinTicks) % auger.spinFrames}` : `auger_body_cracked_${dir % (auger.dirs / 2)}`, spot.x, spot.y, actorDepth(spot.y, f.camY), { glow: 1, flash, shadow: 1.1 });
+      if (i % 3 === 0) f.rig.add(spot.x, spot.y - 12, 130, 0xffa63d, 1, 7);
+    });
   },
   blindAuger(sprite, boss, f, part) {
     if (!(boss instanceof BlindAuger)) return;

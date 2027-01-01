@@ -48,5 +48,23 @@
     "hp": 60, "radius": 16, "speed": 40, "points": 300, "contactDamage": true,
     "spacing": 60, "distance": 165, "reach": 260, "idleTicks": 120, "aimTicks": 34, "bulletSpeed": 92, "spread": [-0.4, 0, 0.4]
   },
-  "hive": { "hp": 60, "radius": 17, "speed": 0, "points": 250, "contactDamage": false }
+  "hive": { "hp": 60, "radius": 17, "speed": 0, "points": 250, "contactDamage": false },
+  "beacon": {
+    "hp": 30, "radius": 15, "speed": 0, "points": 100, "contactDamage": false,
+    "offTicks": 84, "warnTicks": 40, "onTicks": 150, "sweep": 0.022, "arc": 0.75, "width": 12, "turnedTicks": 330, "aim": 0.05
+  },
+  "mirror": {
+    "hp": 60, "radius": 16, "speed": 52, "points": 250, "contactDamage": true,
+    "spacing": 46, "distance": 150, "turnTicks": 20, "halfAngle": 1.05, "bounceGapTicks": 14, "bulletSpeed": 150, "walkTicks": [110, 170], "aimTicks": 30
+  },
+  "mender": {
+    "hp": 30, "radius": 13, "speed": 62, "points": 300, "contactDamage": false,
+    "spacing": 40, "reach": 130, "heal": 0.35, "flee": 130
+  },
+  "tether": {
+    "hp": 40, "radius": 12, "speed": 74, "points": 200, "contactDamage": true,
+    "spacing": 26, "span": 78, "spin": 0.016, "warnTicks": 50, "width": 8, "aimTicks": 100, "bulletSpeed": 120
+  },
+  "prism": { "hp": 1, "radius": 15, "speed": 0, "points": 0, "contactDamage": false, "turnTicks": 16 },
+  "wreck": { "hp": 420, "radius": 24, "speed": 0, "points": 0, "contactDamage": false }
 }

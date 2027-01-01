@@ -10,7 +10,7 @@ import { themeOf } from './theme';
 const ROWS = Math.ceil(VIEW_H / TILE) + 3;
 const SLAG_LIGHT = 0xff7a1a;
 const BELTS: Record<string, string> = { '^': 'n', v: 's', '<': 'w', '>': 'e' };
-const PROPS: Record<string, string> = { c: 'crystal', k: 'crate', p: 'pillar' };
+const PROPS: Record<string, string> = { c: 'crystal', k: 'crate', p: 'pillar', o: 'boulder' };
 
 interface Cell {
   floor: Phaser.GameObjects.Image;
@@ -37,6 +37,7 @@ export class LevelView {
   constructor(scene: Phaser.Scene, private readonly level: Level) {
     this.theme = themeOf(level.data);
     const { tileset } = this.theme;
+    // A boulder only ever falls in a theme that draws one.
     this.ownProps = new Set(Object.values(PROPS).filter((name) => scene.textures.get(tileset).has(`${name}_0`)));
     const firstFloor = `floor_${level.data.zones[0]!.floor}_0`;
     const image = (atlas: string, frame: string, depth: number) =>

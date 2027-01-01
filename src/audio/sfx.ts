@@ -70,6 +70,9 @@ const RECIPES = {
   lampOut: [l('noise', 2400, 500, 0.3, 0.6), l('triangle', 440, 200, 0.26, 0.5)],
   plate: [l('triangle', 440, 440, 0.34, 0.8, { curve: 1.6 }), l('sine', 880, 880, 0.24, 0.3)],
   plateWrong: [l('saw', 130, 92, 0.34, 0.7, { curve: 1.2 }), l('square', 139, 98, 0.34, 0.4, { curve: 1.2 })],
+  beam: [l('saw', 110, 240, 0.4, 0.5, { attack: 0.03, curve: 1.2 }), l('sine', 880, 1320, 0.34, 0.35, { attack: 0.03, curve: 1.2 }), l('noise', 9000, 5000, 0.2, 0.25)],
+  turned: [...arpeggio('triangle', [523, 784, 1175], 0.05, 0.3, 0.5), ...clang(1046, 0.35, 0.25)],
+  ping: [...clang(1720, 0.2, 0.6), l('sine', 2600, 1900, 0.1, 0.4)],
   extraLife: arpeggio('square', [523, 784, 659, 1047], 0.09, 0.18, 0.4),
 } satisfies Record<string, Layer[]>;
 

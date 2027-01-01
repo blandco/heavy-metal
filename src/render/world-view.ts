@@ -42,7 +42,7 @@ export class WorldView {
     this.rig = new LightRig(scene);
     this.level = new LevelView(scene, world.level);
     this.theme = themeOf(world.level.data);
-    this.debris = { c: this.theme.propDebris, k: 0xa27a52, p: this.theme.pillarDebris, '%': 0x8f4b26 };
+    this.debris = { c: this.theme.propDebris, k: 0xa27a52, o: 0x565f95, p: this.theme.pillarDebris, '%': 0x8f4b26 };
     const rooms = new Set(world.challenges.pads.map((p) => p.kind));
     for (const liquid of ['water', 'slag'] as const) {
       const rises = rooms.has(liquid === 'water' ? 'flood' : 'overheat');
@@ -152,6 +152,17 @@ export class WorldView {
         break;
       case 'switchHit': fx.shockwave(e.x, e.y, 0.8, 0x86eadb, 0.35); fx.shake(1.5); break;
       case 'liftHit': fx.sparks(e.x, e.y, 0, Math.PI, 8, 0xffffff); fx.shake(1.5); break;
+      case 'beaconTurned':
+        fx.shockwave(e.x, e.y, 1, 0xffd873, 0.4);
+        fx.sparks(e.x, e.y - 20, 0, Math.PI, 14, 0xffe79c);
+        break;
+      case 'shotReflected': fx.sparks(e.x, e.y, 0, Math.PI, 6, 0xbff8ec); break;
+      case 'prismTurned': fx.shockwave(e.x, e.y, 0.45, 0x86eadb, 0.25); break;
+      case 'rockFell':
+        fx.shards(e.x, e.y, 7, 0x565f95);
+        fx.smoke(e.x, e.y, 3, 0x565f95);
+        fx.shake(1.5);
+        break;
       case 'gasVent': fx.smoke(e.x, e.y, 5, 0xb9d84a); break;
       case 'gasHiss': fx.sparks(e.x, e.y, 0, Math.PI, 8, 0xffe79c); break;
       case 'gasBurn':

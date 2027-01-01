@@ -14,6 +14,8 @@ import { BEHAVIORS, createEnemy, enemyRadius, isUnderground, resetEnemy, stepEne
 import type { DamageSource } from './enemies/behavior';
 import { ENTITIES, Level, TILE, type LevelData, type LevelPlan } from './level';
 import { planLevel } from './plan';
+import { distanceToBeam } from './beams';
+import beamData from '../data/beams.json';
 import { BOSSES } from './bosses';
 import { MODULE_IDS, ModuleSet, type ModuleId } from './modules';
 import { Pool } from './pool';
@@ -21,7 +23,7 @@ import { createRng } from './rng';
 import { Score, clearBonus, type ClearBonus } from './scoring';
 import { SuperWeaponSequence } from './sequence';
 import {
-  IDLE_INPUT, type Bullet, type Charge, type Enemy, type EnemyBullet, type EnemyKind, type Lob, type Moving,
+  IDLE_INPUT, type Beam, type Bullet, type Charge, type Enemy, type EnemyBullet, type EnemyKind, type Lob, type Moving,
   type Pickup, type PickupKind, type Player, type PlayerInput, type SimEvent,
 } from './types';
 
@@ -68,7 +70,9 @@ export class World {
   readonly enemyBullets = new Pool<EnemyBullet>(320, () => ({ ...point(), vx: 0, vy: 0, radius: ENEMY_BULLET_RADIUS, age: 0 }));
   readonly enemies = new Pool<Enemy>(64, createEnemy);
   readonly charges = new Pool<Charge>(12, () => ({ ...point(), vx: 0, vy: 0, fuse: 0 }));
-  readonly lobs = new Pool<Lob>(24, () => ({ ...point(), fromX: 0, fromY: 0, toX: 0, toY: 0, age: 0, ticks: 1, radius: 0 }));
+  readonly lobs = new Pool<Lob>(24, () => ({ ...point(), fromX: 0, fromY: 0, toX: 0, toY: 0, age: 0, ticks: 1, radius: 0, rock: false }));
+  /** Every beam shining this tick. */
+  readonly beams: Beam[] = [];
   readonly pickups = new Pool<Pickup & { homing: boolean }>(48, () => ({
     x: 0, y: 0, kind: 'charges', ticksLeft: 0, age: 0, homing: false,
   }));
@@ -235,7 +239,7 @@ export class World {
     this.events.push({ type: 'playerSpawned', x: p.x, y: p.y, player: p.id });
   }
 
-  /** Nearest on-screen tile center that is open floor. */
+  /** Nearest on-screen tile center that is open floor, and not sealed in. */
   private freeSpotNear(x: number, y: number): { x: number; y: number } {
     let best = { x, y: Math.min(this.camY + VIEW_H - 24, Math.max(this.camY + 24, y)) };
     let bestDistance = Infinity;
@@ -244,7 +248,7 @@ export class World {
       for (let c = 0; c < this.level.cols; c++) {
         const cx = (c + 0.5) * TILE;
         const cy = (r + 0.5) * TILE;
-        if (!this.level.safeAt(c, r) || cy > this.camY + VIEW_H - 16) continue;
+        if (!this.level.safeAt(c, r) || !this.level.connected(c, r) || cy > this.camY + VIEW_H - 16) continue;
         const d = Math.hypot(cx - x, cy - y);
         if (d < bestDistance) [best, bestDistance] = [{ x: cx, y: cy }, d];
       }
@@ -331,6 +335,7 @@ export class World {
     this.stepBullets();
     this.stepCharges();
     this.snuffed = false;
+    this.beams.length = 0;
     // A blast can remove several machines at once, so the index may run past the end.
     for (let i = this.enemies.count - 1; i >= 0; i--) if (i < this.enemies.count) this.stepEnemyAt(i);
     const lamp = this.snuffed ? playerData.lamp.snuffed : 1;
@@ -342,6 +347,7 @@ export class World {
     this.stepLobs();
     this.touchPlayers();
     this.challenges.step(this);
+    this.stepBeams();
     this.stepPickups();
   }
 
@@ -432,6 +438,12 @@ export class World {
         if (wave.behind) this.events.push({ type: 'lurkerStir', x, y: this.camY + VIEW_H });
       }
     }
+  }
+
+  /** The machine with this id, if it is still in play. */
+  enemyById(id: number): Enemy | null {
+    for (let i = 0; i < this.enemies.count; i++) if (this.enemies.items[i]!.id === id) return this.enemies.items[i]!;
+    return null;
   }
 
   spawnEnemy(kind: EnemyKind, x: number, y: number, challenge: boolean): Enemy | null {
@@ -624,7 +636,11 @@ export class World {
       if (isUnderground(e) || !this.inView(e.x, e.y, 4) || b.hitIds.includes(e.id)) continue;
       if (Math.hypot(e.x - b.x, e.y - b.y) > enemyRadius(e.kind) + b.radius) continue;
       if (b.kind !== 'heavyMetal' && BEHAVIORS[e.kind].blocks?.(e, b.prevX, b.prevY)) {
-        this.events.push({ type: 'shotBlocked', x: b.x, y: b.y, dir: b.dir });
+        if (BEHAVIORS[e.kind].reflects?.(e)) {
+          // Back the way it came, slower, and in the color of every other enemy shot.
+          this.shootEnemyBullet(b.prevX, b.prevY, Math.atan2(-b.vy, -b.vx), enemyData.mirror.bulletSpeed);
+          this.events.push({ type: 'shotReflected', x: b.x, y: b.y });
+        } else this.events.push({ type: 'shotBlocked', x: b.x, y: b.y, dir: b.dir });
         return true;
       }
       this.hurtEnemy(i, b.damage, b.kind === 'heavyMetal' ? 'superWeapon' : 'shot');
@@ -645,6 +661,7 @@ export class World {
   private hurtEnemy(index: number, damage: number, source: DamageSource): void {
     const e = this.enemies.items[index]!;
     const rules = BEHAVIORS[e.kind];
+    if (rules.immune) return;
     if (rules.onlyHurtBy && rules.onlyHurtBy !== source) {
       this.events.push({ type: 'shotBlocked', x: e.x, y: e.y, dir: 6 });
       return;
@@ -779,13 +796,13 @@ export class World {
   }
 
   /** Throws a molten shell at a spot. Harmless until it lands. */
-  lob(x: number, y: number, toX: number, toY: number, ticks: number, radius: number): void {
+  lob(x: number, y: number, toX: number, toY: number, ticks: number, radius: number, rock = false): void {
     const l = this.lobs.spawn();
     if (!l) return;
     const tx = Math.max(24, Math.min(VIEW_W - 24, toX));
     const ty = Math.max(this.camY + 16, Math.min(this.camY + VIEW_H - 16, toY));
-    Object.assign(l, { x, y, prevX: x, prevY: y, fromX: x, fromY: y, toX: tx, toY: ty, age: 0, ticks, radius } satisfies Lob);
-    this.events.push({ type: 'lobLaunched', x, y });
+    Object.assign(l, { x, y, prevX: x, prevY: y, fromX: x, fromY: y, toX: tx, toY: ty, age: 0, ticks, radius, rock } satisfies Lob);
+    if (!rock) this.events.push({ type: 'lobLaunched', x, y });
   }
 
   private stepLobs(): void {
@@ -798,9 +815,47 @@ export class World {
       l.y = l.fromY + (l.toY - l.fromY) * k;
       if (k < 1) continue;
       this.lobs.release(i);
-      this.events.push({ type: 'lobLanded', x: l.x, y: l.y, radius: l.radius });
+      this.events.push(l.rock ? { type: 'rockFell', x: l.x, y: l.y } : { type: 'lobLanded', x: l.x, y: l.y, radius: l.radius });
       this.burnPlayers(l.x, l.y, l.radius);
+      if (l.rock) this.boss?.rockLanded(l.x, l.y, this);
     }
+  }
+
+  // ---- Beams ---------------------------------------------------------------
+
+  /** Shines a beam from a point until it meets a wall, or the edge of the view. */
+  shine(x: number, y: number, angle: number, beam: Pick<Beam, 'width' | 'warning' | 'hurtsPlayers' | 'hurtsMachines' | 'turned'>, length = 900): Beam {
+    const [dx, dy] = [Math.cos(angle) * 8, Math.sin(angle) * 8];
+    let [x2, y2] = [x, y];
+    for (let gone = 0; gone < length && this.inView(x2, y2, 8) && (gone < 16 || !this.level.solidAtPoint(x2, y2)); gone += 8) [x2, y2] = [x2 + dx, y2 + dy];
+    const made: Beam = { x, y, x2, y2, ...beam };
+    this.beams.push(made);
+    return made;
+  }
+
+  private stepBeams(): void {
+    const { damage, damageGapTicks } = beamData;
+    for (const b of this.beams) {
+      if (b.warning) continue;
+      if (b.hurtsPlayers) {
+        for (const p of this.players) {
+          // A few pixels kinder than it looks.
+          if (p.state === 'active' && distanceToBeam(b, p.x, p.y) < b.width / 2 + playerData.hurtRadius - 3) this.hurtPlayer(p);
+        }
+      }
+      if (!b.hurtsMachines || this.tick % damageGapTicks !== 0) continue;
+      for (let i = this.enemies.count - 1; i >= 0; i--) {
+        const e = this.enemies.items[i]!;
+        if (e.hp > 0 && !isUnderground(e) && distanceToBeam(b, e.x, e.y) < b.width / 2 + enemyRadius(e.kind) - 2 && !BEHAVIORS[e.kind].beamProof) this.hurtEnemy(i, damage, 'beam');
+      }
+      if (this.boss?.fighting && this.beamReachesBoss(b)) this.boss.hit(damage, 'beam', this);
+    }
+  }
+
+  private beamReachesBoss(b: Beam): boolean {
+    const steps = Math.ceil(Math.hypot(b.x2 - b.x, b.y2 - b.y) / 14);
+    for (let i = 0; i <= steps; i++) if (this.boss!.overlaps(b.x + ((b.x2 - b.x) * i) / steps, b.y + ((b.y2 - b.y) * i) / steps, b.width / 2)) return true;
+    return false;
   }
 
   ring(x: number, y: number, count: number, speed: number, offset: number, distance: number): void {

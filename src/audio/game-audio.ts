@@ -83,6 +83,11 @@ export class GameAudio {
       case 'lobLaunched': a.play('lob', { pan, volume: 0.6, rate: vary }); break;
       case 'lobLanded': a.play('erupt', { pan, volume: 0.7, rate: vary * 0.85 }); break;
       case 'miteLit': a.play('skitter', { pan, volume: 0.5, rate: vary }); break;
+      case 'beamOn': a.play('beam', { pan, volume: 0.35, rate: vary }); break;
+      case 'beaconTurned': a.play('turned', { pan, volume: 0.9 }); break;
+      case 'shotReflected': a.play('ping', { pan, volume: 0.5, rate: vary }); break;
+      case 'prismTurned': a.play('ping', { pan, volume: 0.6, rate: 0.7 }); break;
+      case 'rockFell': a.play('crumble', { pan, volume: 0.55, rate: vary * 0.8 }); break;
       case 'gasVent': a.play('hiss', { pan, volume: 0.3, rate: 0.7 }); break;
       case 'gasHiss': a.play('hiss', { pan, volume: 0.6 }); break;
       case 'gasBurn': a.play('gasBurn', { pan, volume: 0.9, rate: vary }); break;

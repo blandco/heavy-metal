@@ -19,6 +19,13 @@ export interface BossStats {
   enrageFraction: number;
 }
 
+/** A strip of floor that slag is about to run down, or is running down. */
+export interface PourLane {
+  x: number;
+  width: number;
+  pouring: boolean;
+}
+
 /**
  * What every boss shares: health, the weapon's damage cap, module drops and the
  * long goodbye. A subclass adds its attacks in act() and may have several stages.
@@ -34,6 +41,9 @@ export abstract class Boss implements Moving {
   timer: number;
   anim = 0;
   flash = 0;
+  readonly lanes: PourLane[] = [];
+  /** A spot it is about to come down on. */
+  landing: { x: number; y: number } | null = null;
 
   constructor(public stats: BossStats, protected readonly hpScale: number) {
     this.hp = this.maxHp = stats.hp * hpScale;
@@ -81,6 +91,9 @@ export abstract class Boss implements Moving {
   centerNear(_x: number, _y: number): { x: number; y: number } {
     return this;
   }
+
+  /** A rock it shook loose has come down. */
+  rockLanded(_x: number, _y: number, _world: World): void {}
 
   /** Ends the last move, so nothing is drawn sliding while it stands still. */
   settle(): void {
