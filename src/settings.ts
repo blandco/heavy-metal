@@ -1,3 +1,5 @@
+import { progressChanged, readSaved, writeSaved } from './storage';
+
 export type Quality = 'low' | 'medium' | 'high';
 
 export interface Settings {
@@ -10,7 +12,6 @@ export interface Settings {
   sfx: number;
 }
 
-const KEY = 'hb.settings';
 const DEFAULTS: Settings = {
   quality: 'high', crt: false,
   reducedEffects: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -43,24 +44,16 @@ export function parseSettings(text: string | null): Settings {
   return out;
 }
 
-export const settings: Settings = parseSettings(readStorage(KEY));
+export const settings: Settings = parseSettings(readSaved('settings'));
 
 export function saveSettings(): void {
-  writeStorage(KEY, JSON.stringify(settings));
+  writeSaved('settings', JSON.stringify(settings));
+  writeSaved('settingsAt', String(Date.now()));
+  progressChanged();
 }
 
-export function readStorage(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-export function writeStorage(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Storage can be blocked or full; the game still works for this session.
-  }
+/** Takes on the settings of whoever is playing now. Those that suit the device stay as they are. */
+export function reloadSettings(): void {
+  const { quality, reducedEffects } = settings;
+  Object.assign(settings, parseSettings(readSaved('settings')), { quality, reducedEffects });
 }

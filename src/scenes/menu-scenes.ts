@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { account } from '../account/account';
+import { closeAccountPanel, isAccountPanelOpen, openAccountPanel } from '../account/panel';
 import { GAME_CONFIG } from '../config/game.config';
 import titleLevel from '../data/levels/title.json';
 import { WorldView } from '../render/world-view';
@@ -99,7 +101,17 @@ export class TitleScene extends Phaser.Scene {
     services.audio.playMusic(services.mode === 'metal' ? 'metal' : 'title');
     services.input.settle();
     services.input.listenForWords(true);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => services.input.listenForWords(false));
+    let signedIn = account.signedIn;
+    const unwatch = account.onChange(() => {
+      if (signedIn === account.signedIn) return;
+      signedIn = account.signedIn;
+      if (this.onMain) this.showMain();
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      unwatch();
+      closeAccountPanel();
+      services.input.listenForWords(false);
+    });
     this.showMain();
   }
 
@@ -191,7 +203,6 @@ export class TitleScene extends Phaser.Scene {
       change: (d) => (this.shaft = (this.shaft + d + deepest + 1) % (deepest + 1)),
     }];
     const start: MenuItem[] = [
-
       {
         label: () => (metal ? 'Start loud' : 'Start'),
         choose: (e) => {
@@ -200,14 +211,18 @@ export class TitleScene extends Phaser.Scene {
         },
       },
     ];
-    this.list(metal ? 216 : 194, [
+    this.list(metal ? 214 : 192, [
       ...start,
       ...shafts,
       { label: () => 'High scores', choose: () => this.showScores() },
       { label: () => 'Settings', choose: () => this.showSettings() },
-    ], shafts.length ? (metal ? 19 : 22) : 22);
-    this.put(320, 292, 'small', 'WASD move  Q/E aim  Space fire  Shift charge  Esc pause', COLOR.white);
-    this.put(320, 308, 'small', 'Gamepad: sticks move and aim, triggers fire', COLOR.white);
+      { label: () => (account.signedIn ? 'Account' : 'Sign in'), choose: () => openAccountPanel() },
+    ], metal ? 20 : 96 / (4 + shafts.length));
+    // The bigger metal title leaves no room for the help, which the normal title already shows.
+    if (!metal) {
+      this.put(320, 292, 'small', 'WASD move  Q/E aim  Space fire  Shift charge  Esc pause', COLOR.white);
+      this.put(320, 308, 'small', 'Gamepad: sticks move and aim, triggers fire', COLOR.white);
+    }
     this.put(320, 324, 'small', 'Player 2 can join any time: press start', COLOR.teal);
   }
 
@@ -229,7 +244,9 @@ export class TitleScene extends Phaser.Scene {
   override update(_time: number, delta: number): void {
     const e = services.input.nextMenu();
     const typed = services.input.takeWord(METAL_WORD);
-    if (this.entrance !== null) this.playEntrance(Math.min(delta, 100) * 0.06);
+    if (isAccountPanelOpen()) {
+      if (e?.action === 'back') closeAccountPanel();
+    } else if (this.entrance !== null) this.playEntrance(Math.min(delta, 100) * 0.06);
     else if (this.onMain && (typed || (e?.action === 'start' && services.input.horns(e.device)))) this.toggleMetal();
     else if (e?.action === 'back') this.showMain();
     else if (e) this.menu?.handle(e);

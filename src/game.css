@@ -14,3 +14,29 @@ html, body { margin: 0; height: 100%; background: #061016; overflow: hidden; }
   position: fixed; left: 8px; top: 8px; margin: 0; padding: 6px 8px; pointer-events: none;
   font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; color: #eef3ee; background: rgb(6 16 22 / 85%);
 }
+.account {
+  width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 32px); box-sizing: border-box; overflow: auto; padding: 20px 24px;
+  font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; color: #eef3ee; background: #0b1a24; border: 3px solid #86eadb;
+}
+.account::backdrop { background: rgb(5 12 17 / 78%); }
+.account h2 { margin: 0 0 8px; font-size: 20px; text-transform: uppercase; color: #ff8f33; }
+.account p { margin: 0 0 12px; }
+.account p:empty { display: none; }
+.account .or { margin: 8px 0; text-align: center; color: #8fa2a9; }
+.account label { display: block; margin-bottom: 10px; }
+.account input {
+  display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; font: inherit; font-size: 16px;
+  color: #eef3ee; background: #061016; border: 2px solid #8fa2a9; border-radius: 0;
+}
+.account button {
+  display: block; width: 100%; margin: 8px 0 0; padding: 9px; font: inherit; font-weight: 700; cursor: pointer;
+  color: #0b1a24; background: #ff8f33; border: 2px solid #ff8f33; border-radius: 0;
+}
+.account button.plain { font-weight: 400; color: #eef3ee; background: none; border-color: #3a5361; }
+.account button.danger { color: #0b1a24; background: #ff5a4d; border-color: #ff5a4d; }
+.account button.plain.danger { color: #ff8a80; background: none; border-color: #ff5a4d; }
+.account button:disabled { opacity: 0.5; cursor: default; }
+.account :focus-visible { outline: 3px solid #86eadb; outline-offset: 2px; }
+.account #account-email { overflow-wrap: anywhere; color: #86eadb; }
+.account #account-message { margin: 12px 0 0; color: #86eadb; }
+.account #account-message.failed { color: #ff8a80; }

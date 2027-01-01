@@ -1,3 +1,4 @@
+import { account } from './account/account';
 import { AudioEngine } from './audio/engine';
 import { GAME_CONFIG } from './config/game.config';
 import { applyDisplaySettings, createGame } from './display';
@@ -16,4 +17,6 @@ const game = createGame([
 ]);
 services.input = new InputHub(document.getElementById('game')!.querySelector('canvas') ?? game.canvas);
 applyDisplaySettings();
+account.onChange(applyDisplaySettings);
+account.start();
 if (import.meta.env.DEV) Object.assign(window, { __game: game });

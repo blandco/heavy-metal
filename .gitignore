@@ -8,3 +8,5 @@ dist/
 .firebase/
 coverage/
 .playwright-mcp/
+
+*-debug.log

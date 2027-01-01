@@ -20,6 +20,8 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm test
+      # The Firestore emulator needs Java 21 or later.
+      - run: JAVA_HOME="$JAVA_HOME_21_X64" PATH="$JAVA_HOME_21_X64/bin:$PATH" npm run test:rules
       - run: npm run build
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -49,10 +51,10 @@ jobs:
           service_account: firebase-github-deploy@heavy-metal-game.iam.gserviceaccount.com
           token_format: access_token
           create_credentials_file: false
-      - name: Deploy to Firebase Hosting
+      - name: Deploy the game and the database rules
         env:
           FIREBASE_TOKEN: ${{ steps.auth.outputs.access_token }}
-        run: npx --yes firebase-tools@15.22.4 deploy --only hosting --project heavy-metal-game
+        run: npx --yes firebase-tools@15.22.4 deploy --only hosting,firestore:rules --project heavy-metal-game
       - name: Check the live site serves this build
         run: |
           for attempt in 1 2 3 4 5; do

@@ -8,12 +8,16 @@
     "art": "node tools/art/build.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "emulators": "npx --yes firebase-tools@15.22.4 emulators:start --only auth,firestore --project demo-heavy-metal",
+    "test:rules": "npx --yes firebase-tools@15.22.4 emulators:exec --only firestore --project demo-heavy-metal \"vitest run --config vitest.rules.config.ts\""
   },
   "dependencies": {
+    "firebase": "13.5.1",
     "phaser": "3.90.0"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
     "@types/node": "^26.6.12",
     "pngjs": "^7.0.0",
     "typescript": "^7.1.2",

@@ -1,19 +1,21 @@
 import foundry from './data/levels/foundry.json';
 import saltMine from './data/levels/salt-mine.json';
-import { readStorage, writeStorage } from './settings';
+import { progressChanged, readSaved, writeSaved } from './storage';
 import type { LevelData } from './sim/level';
 
 /** The shafts, in the order they are played. See LEVELS.md for how to add one. */
 export const LEVELS: readonly LevelData[] = [saltMine, foundry];
 
-const KEY = 'hb.deepest';
-
-/** The deepest shaft anyone has reached here, as an index into LEVELS. */
-export function deepestReached(): number {
-  const saved = Number(readStorage(KEY));
-  return Number.isInteger(saved) ? Math.max(0, Math.min(LEVELS.length - 1, saved)) : 0;
+export function parseDeepest(text: string | null, max = LEVELS.length - 1): number {
+  const saved = Number(text);
+  return Number.isInteger(saved) ? Math.max(0, Math.min(max, saved)) : 0;
 }
 
+/** The deepest shaft this player has reached, as an index into LEVELS. */
+export const deepestReached = (): number => parseDeepest(readSaved('deepest'));
+
 export function recordReached(index: number): void {
-  if (index > deepestReached()) writeStorage(KEY, String(index));
+  if (index <= deepestReached()) return;
+  writeSaved('deepest', String(index));
+  progressChanged();
 }

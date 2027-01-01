@@ -1,5 +1,5 @@
-import { readStorage, writeStorage } from './settings';
 import type { Mode } from './sim/world';
+import { progressChanged, readSaved, writeSaved } from './storage';
 
 export interface ScoreEntry {
   name: string;
@@ -8,7 +8,7 @@ export interface ScoreEntry {
 }
 
 export const MAX_SCORES = 10;
-const KEY = { normal: 'hb.scores', metal: 'hb.scores.metal' };
+const KEY = { normal: 'scores', metal: 'scores.metal' } as const;
 const STARTERS: ScoreEntry[] = [60000, 45000, 32000, 22000, 14000].map((score, i) => ({
   name: ['HVY', 'BRK', 'SLT', 'DRP', 'ORE'][i]!, score, players: 1,
 }));
@@ -31,19 +31,27 @@ export function insertScore(table: readonly ScoreEntry[], entry: ScoreEntry): Sc
 export function parseScores(text: string | null): ScoreEntry[] {
   if (text === null) return STARTERS;
   try {
-    const saved: unknown = JSON.parse(text);
-    if (!Array.isArray(saved)) return STARTERS;
-    return saved
-      .filter((e): e is ScoreEntry =>
-        typeof e === 'object' && e !== null && typeof e.name === 'string' && /^[A-Z0-9 ]{1,3}$/.test(e.name)
-        && Number.isFinite(e.score) && (e.players === 1 || e.players === 2))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, MAX_SCORES);
+    return cleanScores(JSON.parse(text)) ?? STARTERS;
   } catch {
     return STARTERS;
   }
 }
 
+/** The valid entries of a table, best first, or null if it isn't a table at all. */
+export function cleanScores(saved: unknown): ScoreEntry[] | null {
+  if (!Array.isArray(saved)) return null;
+  return saved
+    .filter((e): e is ScoreEntry =>
+      typeof e === 'object' && e !== null && typeof e.name === 'string' && /^[A-Z0-9 ]{1,3}$/.test(e.name)
+      && Number.isFinite(e.score) && (e.players === 1 || e.players === 2))
+    .map(({ name, score, players }) => ({ name, score, players }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, MAX_SCORES);
+}
+
 /** Metal runs score on their own table. */
-export const loadScores = (mode: Mode): ScoreEntry[] => parseScores(readStorage(KEY[mode]));
-export const saveScores = (table: ScoreEntry[], mode: Mode): void => writeStorage(KEY[mode], JSON.stringify(table));
+export const loadScores = (mode: Mode): ScoreEntry[] => parseScores(readSaved(KEY[mode]));
+export function saveScores(table: ScoreEntry[], mode: Mode): void {
+  writeSaved(KEY[mode], JSON.stringify(table));
+  progressChanged();
+}
