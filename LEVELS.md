@@ -44,7 +44,7 @@ The lift ride, carry-over, level select and ending all follow from that list.
 - The camera stops with a pad about six rows from the top of the view. Leave five open rows above it and four below.
 - Keep a route to every pad that breaks nothing and burns nobody. The test enforces this.
 - Give nothing away behind `%` that a player needs. Nobody is ever put down in a walled-off pocket.
-- Keep beacons out of the six rows around a pad, so a room has one problem at a time.
+- Beacons go dark while a challenge runs, so they may stand near a pad.
 - Every digit on the map needs an entry in `pads`.
 - Place each of the four pads twice, so a failed or skipped one is not the last chance.
 - The first four pads should all be reachable in about 90 seconds.

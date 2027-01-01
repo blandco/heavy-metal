@@ -644,7 +644,7 @@ export class World {
         return true;
       }
       this.hurtEnemy(i, b.damage, b.kind === 'heavyMetal' ? 'superWeapon' : 'shot');
-      if (!b.pierce) return true;
+      if (!b.pierce || BEHAVIORS[e.kind].solid) return true;
       b.hitIds.push(e.id);
     }
     const boss = this.boss;
@@ -922,7 +922,7 @@ export class World {
   private stepEnemyAt(index: number): void {
     const e = this.enemies.items[index]!;
     stepEnemy(e, this);
-    if (this.enemies.items[index] === e && index < this.enemies.count && e.y > this.camY + VIEW_H + 48 && !e.challenge) this.enemies.release(index);
+    if (this.enemies.items[index] === e && index < this.enemies.count && e.y > this.camY + VIEW_H + (BEHAVIORS[e.kind].leash ?? 48) && !e.challenge) this.enemies.release(index);
   }
 
   private touchPlayers(): void {

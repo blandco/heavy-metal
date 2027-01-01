@@ -31,11 +31,11 @@
   "blindAuger": {
     "name": "The Blind Auger", "short": "the Auger",
     "hint": "It hunts by sound: fire, move, and lure it into the gas",
-    "hp": 4600, "halfWidth": 24, "halfHeight": 24, "points": 15000,
+    "hp": 5400, "halfWidth": 24, "halfHeight": 24, "points": 15000,
     "introTicks": 150, "defeatTicks": 190, "enrageFraction": 0.25,
-    "armor": 0.22, "crackTicks": 280, "segments": 8, "halfSegments": 5, "spacing": 27, "radius": 21, "segmentRadius": 17,
-    "crawl": { "speed": 74, "splitSpeed": 88, "turn": 0.045, "ticks": 190, "splitTicks": 150, "rattleGapTicks": 62, "bulletSpeed": 96 },
-    "charge": { "warnTicks": 46, "commitTicks": 14, "speed": 400, "maxTicks": 90, "stuckTicks": 44, "ringBullets": 10, "bulletSpeed": 100, "repeats": 2, "splitRepeats": 1 },
+    "armor": 0.22, "splitArmor": 0.7, "crackTicks": 280, "segments": 8, "halfSegments": 5, "spacing": 27, "radius": 21, "segmentRadius": 17,
+    "crawl": { "speed": 74, "splitSpeed": 100, "turn": 0.045, "ticks": 190, "splitTicks": 150, "rattleGapTicks": 50, "bulletSpeed": 96 },
+    "charge": { "warnTicks": 46, "commitTicks": 14, "speed": 400, "maxTicks": 90, "stuckTicks": 44, "ringBullets": 12, "bulletSpeed": 104, "repeats": 3, "splitRepeats": 2 },
     "deafTicks": 240,
     "gas": { "gapTicks": 150, "max": 4, "away": 96 }
   },
@@ -43,11 +43,11 @@
     "overseer": {
       "name": "The Foreman", "short": "the Foreman",
       "hint": "Shoot the beacons to turn their beams on its shield",
-      "hp": 2200, "halfWidth": 40, "halfHeight": 32, "points": 5000, "homeY": 78,
+      "hp": 1800, "halfWidth": 40, "halfHeight": 32, "points": 5000, "homeY": 78,
       "introTicks": 160, "defeatTicks": 190, "enrageFraction": 0.5,
       "armor": 0.12, "beamShare": 0.2, "crackTicks": 150, "driftRange": 120, "driftSpeed": 0.013, "restTicks": 46,
-      "beacons": [[64, 176], [576, 176], [320, 318]],
-      "curtain": { "ticks": 190, "gapTicks": 70, "enragedGapTicks": 56, "bullets": 15, "hole": 3, "bulletSpeed": 84 },
+      "beaconGapTicks": 96, "beacons": [[64, 176], [576, 176], [320, 318]],
+      "curtain": { "ticks": 190, "gapTicks": 76, "enragedGapTicks": 64, "bullets": 15, "hole": 4, "bulletSpeed": 84 },
       "fan": { "ticks": 170, "gapTicks": 48, "enragedGapTicks": 36, "bullets": 5, "spread": 0.24, "bulletSpeed": 128 }
     },
     "burstTicks": 160,

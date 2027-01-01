@@ -52,8 +52,12 @@ function trace(c: Challenges, crystals: Enemy[], world: World): boolean {
     const v = DIR_VECTORS[dir]!;
     const ahead = [...crystals, target].map((o) => ({ o, along: (o.x - at.x) * v.x + (o.y - at.y) * v.y, off: Math.abs((o.x - at.x) * v.y - (o.y - at.y) * v.x) }))
       .filter((s) => s.along > 20 && s.off < 12).sort((a, b) => a.along - b.along)[0];
-    world.shine(at.x, at.y, DIR_ANGLES[dir]!, LIGHT, ahead?.along);
-    if (!ahead) return false;
+    if (!ahead) {
+      world.shine(at.x, at.y, DIR_ANGLES[dir]!, LIGHT);
+      return false;
+    }
+    // Carried over anything in between, so what is drawn is what counts.
+    world.beams.push({ ...LIGHT, x: at.x, y: at.y, x2: ahead.o.x, y2: ahead.o.y });
     if (ahead.o === target) return true;
     at = { x: ahead.o.x, y: ahead.o.y };
     dir = (ahead.o as Enemy).dir;
@@ -143,10 +147,15 @@ export const walls: ChallengeRules = {
     wall(room.left, room.bottom, room.right, room.bottom);
     wall(room.left, room.top, room.left, room.bottom);
     wall(room.right, room.top, room.right, room.bottom);
+    if (c.burnPause > 0) c.burnPause--;
     if (!warning) {
       for (const p of world.players) {
         const inside = p.x > room.left + 3 && p.x < room.right - 3 && p.y > room.top + 3 && p.y < room.bottom - 3;
-        if (p.state === 'active' && !inside && world.hurtPlayer(p)) c.burns++;
+        if (p.state === 'active' && !inside && world.hurtPlayer(p) && c.burnPause === 0) {
+          // Two people caught by the same wall is one mistake.
+          c.burns++;
+          c.burnPause = cfg.burnGapTicks;
+        }
       }
       if (c.elapsed % cfg.shotGapTicks === 0) fireFromWall(c, world);
     }

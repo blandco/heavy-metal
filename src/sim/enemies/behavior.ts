@@ -19,6 +19,10 @@ export interface Behavior {
   blocks?(e: Enemy, x: number, y: number): boolean;
   /** A blocked shot comes back. Return false to only swallow it. */
   reflects?(e: Enemy): boolean;
+  /** Stops shots that go through everything else. */
+  solid?: boolean;
+  /** How far below the view it may fall behind before it is forgotten. */
+  leash?: number;
   /** Beams pass over it. */
   beamProof?: boolean;
   /** Nothing hurts it. */

@@ -44,13 +44,14 @@ export class BlindAuger extends Boss {
     return this.worms.length > 1;
   }
 
-  /** The halves tear apart along the plating, so they have none. */
+  /** The halves tear apart along the plating, so shots always bite. */
   override get armored(): boolean {
     return !this.split && this.cracked === 0;
   }
 
   protected override soften(amount: number, source: DamageSource, world: World): number {
-    if (this.split) return amount;
+    // Tougher in halves, though never enough to feel like armor.
+    if (this.split) return source === 'superWeapon' ? amount : amount * cfg.splitArmor;
     if (source === 'gas') {
       if (this.cracked < cfg.crackTicks - 60) world.events.push({ type: 'bossCracked', x: this.x, y: this.y });
       this.cracked = cfg.crackTicks;

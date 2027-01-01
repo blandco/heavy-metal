@@ -48,6 +48,8 @@ function drift(e: Enemy, world: World): void {
 
 /** Stands dead still in lamplight and comes on fast in the dark. */
 export const lurker: Behavior = {
+  // It can come from behind, and keeps following in the dark.
+  leash: 220,
   start: (e) => setState(e, 'walk', 0),
   step(e, world) {
     const cfg = data.lurker;

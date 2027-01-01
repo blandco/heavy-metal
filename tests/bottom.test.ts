@@ -4,6 +4,7 @@ import challenges from '../src/data/challenges.json';
 import enemyData from '../src/data/enemies.json';
 import playerData from '../src/data/player.json';
 import { Foreman } from '../src/sim/bosses/foreman';
+import { LEVELS } from '../src/levels';
 import { TILE } from '../src/sim/level';
 import type { Enemy } from '../src/sim/types';
 import { World } from '../src/sim/world';
@@ -262,4 +263,75 @@ it('nobody is ever put down inside a sealed pocket', () => {
   run(w, playerData.respawnTicks + 2);
   expect(p.state).toBe('active');
   expect(Math.hypot(p.x - 9.5 * TILE, p.y - 34.5 * TILE)).toBeGreaterThan(TILE * 0.9);
+});
+
+describe('fair warning', () => {
+  it('a beacon marks out every bit of floor its beam then crosses', () => {
+    const w = bottom();
+    place(w, 320, w.camY + 340);
+    w.godMode = true;
+    w.spawnEnemy('beacon', 60, w.camY + 180, false);
+    for (let pass = 0; pass < 2; pass++) {
+      const warned: number[] = [];
+      const burned: number[] = [];
+      for (let i = 0; i < 300; i++) {
+        run(w, 1);
+        for (const b of w.beams) (b.warning ? warned : burned).push(Math.atan2(b.y2 - b.y, b.x2 - b.x));
+      }
+      expect(Math.min(...burned)).toBeGreaterThanOrEqual(Math.min(...warned) - 0.03);
+      expect(Math.max(...burned)).toBeLessThanOrEqual(Math.max(...warned) + 0.03);
+    }
+  });
+
+  it('beacons stay dark while a challenge runs', () => {
+    const w = begin(3);
+    w.spawnEnemy('beacon', 60, w.camY + 180, false);
+    for (let i = 0; i < 400; i++) {
+      run(w, 1);
+      if (w.challenges.active) expect(w.beams).toHaveLength(0);
+    }
+  });
+
+  it('a tether beam warns again after a wall has broken it', () => {
+    const w = bottom();
+    place(w, 320, w.camY + 320);
+    w.godMode = true;
+    const a = w.spawnEnemy('tether', 240, w.camY + 80, false)!;
+    w.spawnEnemy('tether', 400, w.camY + 80, false);
+    run(w, enemyData.tether.warnTicks + 2);
+    expect(w.beams[0]!.warning).toBe(false);
+    const clear = w.level.clearLine.bind(w.level);
+    w.level.clearLine = () => false;
+    run(w, 1);
+    expect(w.beams).toHaveLength(0);
+    w.level.clearLine = clear;
+    run(w, 1);
+    expect(w.beams[0]?.warning).toBe(true);
+    expect(a.hp).toBeGreaterThan(0);
+  });
+});
+
+it('the curtain reaches both sides of the real arena', () => {
+  const w = new World(LEVELS[3]!, 1, 1);
+  w.skipToBoss();
+  w.godMode = true;
+  let [low, high] = [999, 0];
+  for (let i = 0; i < 2400; i++) {
+    run(w, 1);
+    if ((w.boss as Foreman).state !== 'curtain') continue;
+    for (const b of w.enemyBullets.items.slice(0, w.enemyBullets.count)) if (Math.abs(b.vx) < 0.01 && b.y > 200) [low, high] = [Math.min(low, b.x), Math.max(high, b.x)];
+  }
+  expect(low).toBeLessThan(60);
+  expect(high).toBeGreaterThan(580);
+});
+
+it('two players caught by the same wall cost one burn', () => {
+  const w = bottom({ '10,30': '4' }, 2);
+  w.camY = w.prevCamY = 30.5 * TILE - 205;
+  for (const p of w.players) Object.assign(p, { x: 320, prevX: 320, y: 30.5 * TILE, prevY: 30.5 * TILE });
+  run(w, 2);
+  for (const p of w.players) Object.assign(p, { x: 45, y: w.camY + 200, invulnerable: 0 });
+  while (w.challenges.burns === 0 && w.challenges.elapsed < 300) run(w, 1);
+  run(w, 5);
+  expect(w.challenges.burns).toBe(1);
 });

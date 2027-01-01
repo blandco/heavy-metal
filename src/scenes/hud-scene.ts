@@ -16,6 +16,8 @@ import { COLOR, text } from './ui';
 
 const RETICLE_DISTANCE = 56;
 const SLOT_GAP = 26;
+/** Part of the room. They don't have to be dealt with before moving on. */
+const FIXTURES = new Set(['powder', 'gas', 'beacon']);
 /** Bottom left, over the rock, where they never cover a player or the boss bar. */
 const SLOT_X = 20;
 const SLOT_Y = VIEW_H - 18;
@@ -249,7 +251,7 @@ export class HudScene extends Phaser.Scene {
   private drawArrow(dt: number): void {
     const { world } = this;
     const waiting = world.camY === this.lastCamY && world.status === 'playing' && !world.challenges.active && !world.boss
-      && !world.sequence && !world.enemies.items.some((e, i) => i < world.enemies.count && e.kind !== 'powder');
+      && !world.sequence && !world.enemies.items.some((e, i) => i < world.enemies.count && !FIXTURES.has(e.kind) && e.y < world.camY + VIEW_H + 20);
     this.lastCamY = world.camY;
     this.idle = waiting ? this.idle + dt : 0;
     this.arrow.setVisible(this.idle > IDLE_SECONDS && Math.floor(this.time_ * 3) % 2 === 0);

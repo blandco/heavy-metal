@@ -11,39 +11,53 @@ const turnToward = (from: number, to: number, most: number) => {
 };
 
 /**
- * A lighthouse on a steady rhythm: dark, a thin warning line, then a sweeping
- * beam. Enough shots turn it round, and for a while it burns only machines.
- * vx holds the angle of the beam and vy the middle of its sweep.
+ * A lighthouse on a steady rhythm: dark, then thin lines that mark out the floor
+ * it is about to cross and run the way it will go, then the beam, one pass from
+ * edge to edge. Enough shots turn it round, and for a while it burns only
+ * machines. vx holds the angle of the beam, vy the middle of its sweep, and shots
+ * counts the passes, which alternate.
  */
 export const beacon: Behavior = {
   start(e, world) {
     e.vy = e.x < 200 ? 0 : e.x > world.level.width - 200 ? Math.PI : Math.PI / 2;
-    e.shots = e.id * 40;
     setState(e, 'idle', data.beacon.offTicks);
   },
   step(e, world) {
     const cfg = data.beacon;
     e.anim++;
     if (!world.inView(e.x, e.y, 0)) return;
-    e.timer--;
     if (e.state === 'turned') {
       const at = prey(e, world);
       if (at) e.vx = turnToward(e.vx, Math.atan2(at.y - e.y, at.x - e.x), cfg.aim);
       world.shine(e.x, e.y, e.vx, { width: cfg.width, warning: false, hurtsPlayers: false, hurtsMachines: true, turned: true });
-      if (e.timer <= 0) setState(e, 'idle', cfg.offTicks);
+      if (--e.timer <= 0) setState(e, 'idle', cfg.offTicks);
       return;
     }
-    if (e.state !== 'idle') {
-      if (e.state === 'charge') e.shots++;
-      e.vx = e.vy + Math.sin(e.shots * cfg.sweep) * cfg.arc;
-      world.shine(e.x, e.y, e.vx, { width: cfg.width, warning: e.state === 'warn', hurtsPlayers: true, hurtsMachines: true, turned: false });
+    // A challenge is enough to deal with.
+    if (world.challenges.active) {
+      if (e.state !== 'idle') setState(e, 'idle', cfg.offTicks);
+      return;
+    }
+    e.timer--;
+    const ray = { width: cfg.width, warning: e.state === 'warn', hurtsPlayers: true, hurtsMachines: true, turned: false };
+    const way = e.shots % 2 ? -1 : 1;
+    if (e.state === 'warn') {
+      for (const edge of [-1, 1]) world.shine(e.x, e.y, e.vy + edge * cfg.arc, ray);
+      e.vx = e.vy + way * cfg.arc * (1 - (2 * e.timer) / cfg.warnTicks);
+      world.shine(e.x, e.y, e.vx, ray);
+    } else if (e.state === 'charge') {
+      e.vx = e.vy + way * cfg.arc * (1 - (2 * e.timer) / cfg.onTicks);
+      world.shine(e.x, e.y, e.vx, ray);
     }
     if (e.timer > 0) return;
     if (e.state === 'idle') setState(e, 'warn', cfg.warnTicks);
     else if (e.state === 'warn') {
       setState(e, 'charge', cfg.onTicks);
       world.events.push({ type: 'beamOn', x: e.x, y: e.y });
-    } else setState(e, 'idle', cfg.offTicks);
+    } else {
+      e.shots++;
+      setState(e, 'idle', cfg.offTicks);
+    }
   },
   beamProof: true,
   // Already on your side: shots fly past it.
@@ -166,9 +180,13 @@ export const tether: Behavior = {
     const d = Math.max(1, Math.hypot(target.x - mx, target.y - my));
     const goal = { x: mx + ((target.x - mx) / d) * 30 + Math.cos(angle) * cfg.span, y: my + ((target.y - my) / d) * 30 + Math.sin(angle) * cfg.span };
     if (Math.hypot(goal.x - e.x, goal.y - e.y) > 3) advance(e, Math.atan2(goal.y - e.y, goal.x - e.x), cfg.speed, world);
-    const seen = world.inView(e.x, e.y, -8) && world.inView(other.x, other.y, -8);
-    if (seen && e.timer > 0) e.timer--;
-    if (!leads || !seen || !world.level.clearLine(e.x, e.y, other.x, other.y)) return;
+    if (!leads) return;
+    // Broken by a wall or the edge of the view: it has to warn all over again.
+    if (!world.inView(e.x, e.y, -8) || !world.inView(other.x, other.y, -8) || !world.level.clearLine(e.x, e.y, other.x, other.y)) {
+      e.timer = cfg.warnTicks;
+      return;
+    }
+    if (e.timer > 0) e.timer--;
     if (e.timer === 1) world.events.push({ type: 'beamOn', x: mx, y: my });
     world.beams.push({ x: e.x, y: e.y, x2: other.x, y2: other.y, width: cfg.width, warning: e.timer > 0, hurtsPlayers: true, hurtsMachines: false, turned: false });
   },
@@ -192,6 +210,8 @@ export const prism: Behavior = {
     e.anim++;
     if (e.timer > 0) e.timer--;
   },
+  // One shot turns one crystal, even the big gun's.
+  solid: true,
   beamProof: true,
   onDeath(e, world) {
     e.hp = e.maxHp;

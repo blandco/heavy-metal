@@ -72,6 +72,8 @@ export class Challenges {
   trackedId = 0;
   direction = 1;
   burns = 0;
+  /** Ticks until the next burn counts. */
+  burnPause = 0;
   standing: number[] = [];
   private hitsAtStart = 0;
 
@@ -139,7 +141,7 @@ export class Challenges {
     this.active = pad;
     pad.state = 'active';
     pad.tries++;
-    this.elapsed = this.remaining = this.toSpawn = this.burns = this.showing = this.repeated = 0;
+    this.elapsed = this.remaining = this.toSpawn = this.burns = this.burnPause = this.showing = this.repeated = 0;
     this.litPlate = -1;
     this.rebuilt = 0;
     this.standing = [];

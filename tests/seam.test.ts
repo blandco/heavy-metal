@@ -250,3 +250,24 @@ it('a lamp does not shine through walls', () => {
   expect(w.inLamplight(p.x, p.y - 64)).toBe(true);
   expect(w.inLamplight(p.x, p.y - 150)).toBe(false);
 });
+
+it('a lurker from behind catches up instead of being forgotten', () => {
+  const w = seam();
+  at(w, 10, 30);
+  const e = w.spawnEnemy('lurker', 320, w.camY + 360 + 120, false)!;
+  run(w, 5);
+  expect(all(w)).toContain(e);
+});
+
+it('waiting on the first plate counts as soon as the pattern ends', () => {
+  const w = seam({ '10,30': '2' });
+  w.camY = w.prevCamY = 30.5 * TILE - 205;
+  at(w, 10, 30);
+  run(w, 2);
+  const first = w.challenges.plates[w.challenges.order[0]!]!;
+  place(w, first.x, first.y);
+  w.godMode = true;
+  while (w.challenges.showing > 0) run(w, 1);
+  run(w, 2);
+  expect(w.challenges.repeated).toBe(1);
+});

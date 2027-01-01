@@ -37,7 +37,7 @@
     "fuseTicks": 16, "chainFuseTicks": 9, "burnTicks": 42, "burnGapTicks": 7, "burnRadius": 66, "burnDamage": 34
   },
   "lurker": {
-    "hp": 40, "radius": 15, "speed": 84, "points": 200, "contactDamage": true,
+    "hp": 40, "radius": 15, "speed": 96, "points": 200, "contactDamage": true,
     "spacing": 34, "thawTicks": 12
   },
   "flitter": {
@@ -51,7 +51,7 @@
   "hive": { "hp": 60, "radius": 17, "speed": 0, "points": 250, "contactDamage": false },
   "beacon": {
     "hp": 30, "radius": 15, "speed": 0, "points": 100, "contactDamage": false,
-    "offTicks": 84, "warnTicks": 40, "onTicks": 150, "sweep": 0.022, "arc": 0.75, "width": 12, "turnedTicks": 330, "aim": 0.05
+    "offTicks": 84, "warnTicks": 54, "onTicks": 150, "arc": 0.5, "width": 12, "turnedTicks": 330, "aim": 0.05
   },
   "mirror": {
     "hp": 60, "radius": 16, "speed": 52, "points": 250, "contactDamage": true,

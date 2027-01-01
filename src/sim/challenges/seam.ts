@@ -34,11 +34,14 @@ export const lamps: ChallengeRules = {
     c.goal = c.lamps.find((l) => l.ticks === 0) ?? null;
     c.remaining = c.lamps.filter((l) => l.ticks === 0).length;
     if (c.remaining === 0) return 'won';
-    if (c.elapsed % cfg.flitterGapTicks === 60) world.spawnEnemy('flitter', c.elapsed % 2 ? 120 : 520, world.camY - 14, true);
+    if (c.elapsed % cfg.flitterGapTicks === 60) world.spawnEnemy('flitter', Math.floor(c.elapsed / cfg.flitterGapTicks) % 2 ? 120 : 520, world.camY - 14, true);
     return c.ticksLeft <= 0 ? 'lost' : null;
   },
   status: (c) => ({ text: `${c.remaining} UNLIT` }),
 };
+
+/** Not on the floor at all. Coming back on top of a plate is not a step. */
+const AWAY = -2;
 
 /** The floor plays a short pattern. Step on the plates in the same order. */
 export const plates: ChallengeRules = {
@@ -55,9 +58,10 @@ export const plates: ChallengeRules = {
   },
   step(c, _pad, world) {
     const cfg = data.plates;
-    const standing = world.players.map((p) => (p.state === 'active' ? c.plates.findIndex((s) => Math.hypot(p.x - s.x, p.y - s.y) < cfg.radius) : -1));
-    const stepped = standing.filter((plate, i) => plate >= 0 && plate !== (c.standing[i] ?? -1));
-    c.standing = standing;
+    const standing = world.players.map((p) => (p.state === 'active' ? c.plates.findIndex((s) => Math.hypot(p.x - s.x, p.y - s.y) < cfg.radius) : AWAY));
+    const stepped = standing.filter((plate, i) => plate >= 0 && plate !== c.standing[i] && c.standing[i] !== AWAY);
+    // Waiting on the first plate as the pattern ends counts as stepping on it.
+    c.standing = c.showing === 1 ? standing.map((plate) => (plate === c.order[0] ? -1 : plate)) : standing;
     if (c.showing > 0) {
       c.showing--;
       const beat = (cfg.steps * cfg.showTicks - c.showing) / cfg.showTicks;
@@ -156,12 +160,13 @@ export const brood: ChallengeRules = {
 function vent(world: World): void {
   const all = world.enemies.items.slice(0, world.enemies.count);
   const pockets = all.filter((e) => e.kind === 'gas');
-  const hive = all.find((e) => e.kind === 'hive' && !pockets.some((g) => Math.hypot(g.x - e.x, g.y - e.y) < 130));
-  if (!hive) return;
-  for (const side of world.random() < 0.5 ? [1, -1] : [-1, 1]) {
+  const hives = all.filter((e) => e.kind === 'hive' && !pockets.some((g) => Math.hypot(g.x - e.x, g.y - e.y) < 130));
+  const sides = world.random() < 0.5 ? [1, -1] : [-1, 1];
+  // A nest with no room beside it, or someone standing there, waits its turn.
+  for (const { hive, side } of hives.flatMap((hive) => sides.map((side) => ({ hive, side })))) {
     const x = hive.x + side * 92;
     const y = hive.y + (world.random() - 0.5) * 36;
-    if (x < 50 || x > 590 || world.level.solidAtPoint(x, y)) continue;
+    if (x < 50 || x > 590 || world.level.solidAtPoint(x, y) || touching(world, { x, y }, enemyData.gas.burnRadius + 12)) continue;
     const pocket = world.spawnEnemy('gas', x, y, true);
     if (pocket) pocket.vx = -side * enemyData.gas.speed;
     world.events.push({ type: 'gasVent', x, y });

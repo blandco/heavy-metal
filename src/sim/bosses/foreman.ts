@@ -117,7 +117,13 @@ export class Foreman extends Boss {
     if (this.state === 'intro') {
       this.y += (overseer.homeY - this.y) * 0.035;
       if (this.timer > 0) return;
-      for (const [x, y] of overseer.beacons) world.spawnEnemy('beacon', x!, y!, false);
+      // One after another, so there is always a part of the room that is dark.
+      overseer.beacons.forEach(([x, y], i) => {
+        const e = world.spawnEnemy('beacon', x!, y!, false);
+        if (!e) return;
+        e.timer += i * overseer.beaconGapTicks;
+        if (y! > 250) e.vy = -Math.PI / 2;
+      });
       this.setState('fan', overseer.fan.ticks);
       return;
     }
@@ -143,7 +149,11 @@ export class Foreman extends Boss {
     const hole = Math.floor(world.random() * (c.bullets - c.hole));
     for (let i = 0; i < c.bullets; i++) {
       if (i >= hole && i < hole + c.hole) continue;
-      world.shootEnemyBullet(48 + (i * (VIEW_W - 96)) / (c.bullets - 1), 42, Math.PI / 2, c.bulletSpeed);
+      const x = 48 + (i * (VIEW_W - 96)) / (c.bullets - 1);
+      // The corners of the roof are rock, so those start a little lower.
+      let y = 42;
+      while (y < 140 && world.level.solidAtPoint(x, y - 8)) y += TILE;
+      world.shootEnemyBullet(x, y, Math.PI / 2, c.bulletSpeed);
     }
     world.events.push({ type: 'enemyShot', x: this.x, y: this.y });
   }
