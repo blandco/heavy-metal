@@ -8,6 +8,8 @@ export interface ScoreEntry {
 }
 
 export const MAX_SCORES = 10;
+/** The most firestore.rules accepts. */
+const MAX_SCORE = 9_999_999_999;
 const KEY = { normal: 'scores', metal: 'scores.metal' } as const;
 const STARTERS: ScoreEntry[] = [60000, 45000, 32000, 22000, 14000].map((score, i) => ({
   name: ['HVY', 'BRK', 'SLT', 'DRP', 'ORE'][i]!, score, players: 1,
@@ -44,7 +46,8 @@ export function cleanScores(saved: unknown): ScoreEntry[] | null {
     .filter((e): e is ScoreEntry =>
       typeof e === 'object' && e !== null && typeof e.name === 'string' && /^[A-Z0-9 ]{1,3}$/.test(e.name)
       && Number.isFinite(e.score) && (e.players === 1 || e.players === 2))
-    .map(({ name, score, players }) => ({ name, score, players }))
+    // Whole numbers, as the account stores them, or a run would stop matching its own saved copy.
+    .map(({ name, score, players }) => ({ name, score: Math.max(0, Math.min(MAX_SCORE, Math.round(score))), players }))
     .sort((a, b) => b.score - a.score)
     .slice(0, MAX_SCORES);
 }

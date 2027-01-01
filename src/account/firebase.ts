@@ -4,7 +4,7 @@ import {
   onAuthStateChanged, reauthenticateWithCredential, reauthenticateWithPopup, sendEmailVerification,
   sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut, type User,
 } from 'firebase/auth';
-import { connectFirestoreEmulator, deleteDoc, doc, getFirestore, runTransaction, serverTimestamp } from 'firebase/firestore/lite';
+import { connectFirestoreEmulator, deleteDoc, doc, getDoc, getFirestore, runTransaction, serverTimestamp } from 'firebase/firestore/lite';
 import { DATA_VERSION, fromAccount, mergePlayer, samePlayer, toAccount, type PlayerData } from './player-data';
 import { FIREBASE_CONFIG } from '../config/firebase.config';
 
@@ -76,16 +76,33 @@ export async function confirmIdentity(password: string): Promise<void> {
 export async function deleteMember(): Promise<void> {
   const user = auth.currentUser!;
   await deleteDoc(doc(db, 'players', user.uid));
-  await deleteUser(user);
+  try {
+    await deleteUser(user);
+  } catch (error) {
+    console.error(error);
+    throw Object.assign(new Error('The saved data is gone, but the sign-in is not.'), { code: 'app/delete-incomplete' });
+  }
+}
+
+/** Asks Firebase whether the account was deleted, perhaps on another device. */
+async function accountIsGone(): Promise<boolean> {
+  try {
+    await auth.currentUser?.reload();
+    return false;
+  } catch (error) {
+    if (['auth/user-not-found', 'auth/user-token-expired', 'auth/user-disabled'].includes((error as { code?: string }).code ?? '')) return true;
+    throw error;
+  }
 }
 
 /** Combines this browser's progress with the account's and saves the result.
- *  Returns null if this browser has synced before but the account's data is gone: it was deleted elsewhere. */
-export function syncPlayer(uid: string, local: PlayerData, syncedBefore: boolean): Promise<PlayerData | null> {
+ *  Returns null if the account itself was deleted elsewhere. If only its data is missing, this puts it back. */
+export async function syncPlayer(uid: string, local: PlayerData, syncedBefore: boolean): Promise<PlayerData | null> {
   const ref = doc(db, 'players', uid);
+  // Anyone who has synced has a document. Without one, an old device must not revive a deleted account's data.
+  if (syncedBefore && !(await getDoc(ref)).exists() && (await accountIsGone())) return null;
   return runTransaction(db, async (tx) => {
     const saved = (await tx.get(ref)).data();
-    if (!saved && syncedBefore) return null;
     if (saved && saved.version !== DATA_VERSION) throw new Error(`Saved data is version ${saved.version}. Reload the page to update the game.`);
     const account = saved ? fromAccount(saved) : null;
     const merged = account ? mergePlayer(local, account) : local;

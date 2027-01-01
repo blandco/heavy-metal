@@ -4,7 +4,7 @@ import { parseScores } from '../src/scores';
 
 const run = (score: number, name = 'AAA', players = 1) => ({ name, score, players });
 const data = (over: Partial<PlayerData> = {}): PlayerData => ({
-  scores: [], metalScores: [], deepest: 0, settings: { crt: false, mouseAim: false, music: 0.5, sfx: 0.5 }, settingsAt: 0, ...over,
+  scores: [], metalScores: [], deepest: 0, settings: { crt: false, mouseAim: false, music: 0.5, sfx: 0.5 }, settingsChanged: false, ...over,
 });
 
 describe('merging scores', () => {
@@ -45,16 +45,15 @@ describe('merging players', () => {
     expect(merged.deepest).toBe(1);
   });
 
-  it('takes the newer settings, and the account over a guest', () => {
+  it('takes the account settings unless they were changed here', () => {
     const loud = { crt: true, mouseAim: true, music: 1, sfx: 1 };
-    expect(mergePlayer(data({ settings: loud, settingsAt: 20 }), data({ settingsAt: 10 })).settings).toEqual(loud);
-    expect(mergePlayer(data({ settingsAt: 10 }), data({ settings: loud, settingsAt: 20 })).settings).toEqual(loud);
     expect(mergePlayer(data(), data({ settings: loud })).settings).toEqual(loud);
+    expect(mergePlayer(data({ settings: loud, settingsChanged: true }), data()).settings).toEqual(loud);
   });
 
   it('settles: merging the result again changes nothing', () => {
-    const a = data({ scores: [run(5), run(50, 'B')], deepest: 1, settingsAt: 4 });
-    const b = data({ scores: [run(9)], settingsAt: 2 });
+    const a = data({ scores: [run(5), run(50, 'B')], deepest: 1 });
+    const b = data({ scores: [run(9)] });
     const merged = mergePlayer(a, b);
     expect(samePlayer(mergePlayer(merged, b), merged)).toBe(true);
     expect(samePlayer(mergePlayer(a, merged), merged)).toBe(true);
@@ -64,17 +63,13 @@ describe('merging players', () => {
 
 describe('the account document', () => {
   it('comes back the same', () => {
-    const d = data({ scores: [run(300, 'A B', 2), run(5, ' ')], metalScores: [run(1)], deepest: 1, settingsAt: 99 });
+    const d = data({ scores: [run(300, 'A B', 2), run(5, ' ')], metalScores: [run(1)], deepest: 1 });
     expect(fromAccount(toAccount(d))).toEqual(d);
     expect(fromAccount(toAccount(data()))).toEqual(data());
   });
 
   it('becomes safe data when damaged', () => {
-    const d = fromAccount({ scores: '<b>|1|1,AAA|8|1,AAA|x|1,,AAA|3|9', metalScores: 7, deepest: -4, settings: { music: 7 }, settingsAt: 'x' });
-    expect(d).toEqual({ scores: [run(8)], metalScores: [], deepest: 0, settings: { crt: false, mouseAim: false, music: 1, sfx: 0.8 }, settingsAt: 0 });
-  });
-
-  it('a clock far ahead does not make settings stick', () => {
-    expect(fromAccount({ settingsAt: Date.now() + 1e10 }).settingsAt).toBeLessThanOrEqual(Date.now());
+    const d = fromAccount({ scores: '<b>|1|1,AAA|8|1,AAA|x|1,,AAA|3|9', metalScores: 7, deepest: -4, settings: { music: 7 } });
+    expect(d).toEqual({ scores: [run(8)], metalScores: [], deepest: 0, settings: { crt: false, mouseAim: false, music: 1, sfx: 0.8 }, settingsChanged: false });
   });
 });

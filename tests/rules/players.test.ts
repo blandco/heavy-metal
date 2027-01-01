@@ -16,7 +16,7 @@ const FULL = Array.from({ length: 10 }, (_, i) => ({ name: 'ANN', score: 9_999_9
 const settings = { crt: false, mouseAim: true, music: 1, sfx: 0.35 };
 const player = (over: object = {}) => ({
   // Written by the game's own code, with both tables as full as they get.
-  ...toAccount({ scores: FULL, metalScores: FULL, deepest: 1, settings, settingsAt: 1_798_000_000_000 }), updatedAt: serverTimestamp(), ...over,
+  ...toAccount({ scores: FULL, metalScores: FULL, deepest: 1, settings, settingsChanged: false }), updatedAt: serverTimestamp(), ...over,
 });
 const save = (data: object, uid = 'ann', db = as('ann')) => setDoc(doc(db, 'players', uid), data);
 
@@ -29,7 +29,7 @@ describe('a player', () => {
   });
 
   it('can save tables of every size', async () => {
-    for (let n = 0; n <= 10; n++) await assertSucceeds(save({ ...player(), ...toAccount({ scores: FULL.slice(0, n), metalScores: FULL.slice(n), deepest: 0, settings, settingsAt: 0 }) }));
+    for (let n = 0; n <= 10; n++) await assertSucceeds(save({ ...player(), ...toAccount({ scores: FULL.slice(0, n), metalScores: FULL.slice(n), deepest: 0, settings, settingsChanged: false }) }));
   });
 
   it('can check for data that does not exist yet', () => assertSucceeds(getDoc(doc(as('ann'), 'players', 'ann'))));

@@ -3,7 +3,7 @@ const OWNER_KEY = 'hb.user';
 let owner: string | null = readStorage(OWNER_KEY);
 const listeners = new Set<() => void>();
 
-export type SavedName = 'scores' | 'scores.metal' | 'deepest' | 'settings' | 'settingsAt' | 'synced' | 'pending';
+export type SavedName = 'scores' | 'scores.metal' | 'deepest' | 'settings' | 'settingsChanged' | 'synced' | 'pending';
 
 const keyOf = (name: SavedName, who: string | null) => (who === null ? `hb.${name}` : `hb.u.${who}.${name}`);
 

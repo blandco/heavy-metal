@@ -21,6 +21,7 @@ const ERRORS: Record<string, string> = {
   'auth/too-many-requests': 'Too many tries. Wait a few minutes and try again.',
   'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this site and try again.',
   'auth/network-request-failed': 'No connection. Check your internet and try again.',
+  'app/delete-incomplete': 'Your saved data is gone, but the account was not fully deleted. Please try deleting it again.',
   'auth/user-mismatch': 'That is a different Google account from the one you are signed in with.',
 };
 const CANCELLED = new Set(['auth/popup-closed-by-user', 'auth/cancelled-popup-request']);

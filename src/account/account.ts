@@ -1,13 +1,13 @@
 import { currentOwner, onProgress, readSaved, removeSaved, setOwner, writeSaved, type SavedName } from '../storage';
 import { reloadSettings } from '../settings';
-import { mergePlayer, readLocal, writeLocal } from './player-data';
+import { afterSync, mergePlayer, readLocal, writeLocal } from './player-data';
 import type { Member } from './firebase';
 
 type Cloud = typeof import('./firebase');
 export type SaveState = 'saved' | 'saving' | 'waiting';
 
 const PROGRESS: SavedName[] = ['scores', 'scores.metal', 'deepest'];
-const ALL: SavedName[] = [...PROGRESS, 'settings', 'settingsAt', 'synced', 'pending'];
+const ALL: SavedName[] = [...PROGRESS, 'settings', 'settingsChanged', 'synced', 'pending'];
 /** Settings change in bursts, so wait for a pause before saving. */
 const SAVE_DELAY_MS = 1500;
 
@@ -88,13 +88,16 @@ class Account {
 
   private changeMember(member: Member | null): void {
     const before = currentOwner();
-    if (member && before !== member.uid) this.adoptGuest(member.uid);
-    else if (!member && before !== null) {
+    if (before !== null && before !== member?.uid) {
       // Anything not yet in the account stays here for the next sign-in.
       if (readSaved('synced', before) === '1' && readSaved('pending', before) === null) this.forget(before);
       setOwner(null);
       reloadSettings();
+      clearTimeout(this.timer);
+      this.timer = 0;
+      this.saveState = 'saved';
     }
+    if (member && before !== member.uid) this.adoptGuest(member.uid);
     this.member = member;
     this.emit();
     if (member) void this.sync();
@@ -104,6 +107,7 @@ class Account {
   private adoptGuest(uid: string): void {
     const guest = readLocal(null);
     const moved = writeLocal(uid, mergePlayer(guest, readSaved('scores', uid) === null ? guest : readLocal(uid)));
+    writeSaved('pending', '1', uid);
     setOwner(uid);
     reloadSettings();
     // Cleared only once safely moved, so the next person to sign in here doesn't inherit it.
@@ -139,19 +143,23 @@ class Account {
       this.setState('saving');
       try {
         const cloud = await this.load();
-        const merged = await cloud.syncPlayer(uid, readLocal(uid), readSaved('synced', uid) === '1');
-        if (this.member?.uid !== uid) return;
+        const sent = readLocal(uid);
+        const merged = await cloud.syncPlayer(uid, sent, readSaved('synced', uid) === '1');
         if (!merged) {
+          // Firebase may have signed them out already, on finding the account gone.
+          if (this.member?.uid === uid) await cloud.leave();
           this.forget(uid);
-          await cloud.leave();
-          return;
+          continue;
         }
+        // Someone else took over meanwhile. Their own sync is already asked for.
+        if (this.member?.uid !== uid) continue;
         // The game may have saved more while we waited.
-        writeLocal(uid, mergePlayer(readLocal(uid), merged));
+        writeLocal(uid, afterSync(readLocal(uid), sent, merged));
         writeSaved('synced', '1', uid);
         if (!this.timer && !this.dirty) removeSaved('pending', uid);
         this.setState(this.timer ? 'saving' : 'saved');
       } catch (error) {
+        if (this.member?.uid !== uid) continue;
         console.warn('Progress is saved on this device but not in the account yet.', error);
         this.setState('waiting');
       }

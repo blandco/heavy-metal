@@ -16,13 +16,12 @@ service cloud.firestore {
       return request.auth.token.email_verified == true;
     }
     function validPlayer(d) {
-      let fields = ['version', 'scores', 'metalScores', 'deepest', 'settings', 'settingsAt', 'updatedAt'];
+      let fields = ['version', 'scores', 'metalScores', 'deepest', 'settings', 'updatedAt'];
       return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
         && d.version == 1
         && validTable(d.scores) && validTable(d.metalScores)
         && d.deepest is int && d.deepest >= 0 && d.deepest <= 99
         && validSettings(d.settings)
-        && d.settingsAt is int && d.settingsAt >= 0
         && d.updatedAt == request.time;
     }
     function validSettings(s) {

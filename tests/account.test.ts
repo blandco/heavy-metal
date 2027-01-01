@@ -13,11 +13,11 @@ vi.stubGlobal('document', { addEventListener: () => {}, visibilityState: 'visibl
 
 /** A stand-in for Firebase: one shared database, and whoever is signed in on this browser. */
 const cloud = vi.hoisted(() => ({
-  saved: new Map<string, unknown>(), online: true, hold: null as Promise<void> | null,
+  saved: new Map<string, Record<string, unknown>>(), deleted: new Set<string>(), online: true, hold: null as Promise<void> | null,
   tell: (_: unknown) => {}, current: null as string | null,
 }));
 vi.mock('../src/account/firebase', async () => {
-  const { mergePlayer } = await import('../src/account/player-data');
+  const { fromAccount, mergePlayer, samePlayer, toAccount } = await import('../src/account/player-data');
   const go = (uid: string | null) => {
     cloud.current = uid;
     cloud.tell(uid && { uid, email: `${uid}@example.com`, password: true });
@@ -31,21 +31,29 @@ vi.mock('../src/account/firebase', async () => {
     confirmIdentity: async () => {},
     deleteMember: async () => {
       cloud.saved.delete(cloud.current!);
+      cloud.deleted.add(cloud.current!);
       go(null);
     },
     syncPlayer: async (uid: string, local: PlayerData, syncedBefore: boolean) => {
       if (cloud.hold) await cloud.hold;
       if (!cloud.online) throw new Error('offline');
-      const saved = cloud.saved.get(uid) as PlayerData | undefined;
-      if (!saved && syncedBefore) return null;
-      const merged = saved ? mergePlayer(local, saved) : local;
-      cloud.saved.set(uid, structuredClone(merged));
+      // The real document format, so its encoding is tested too.
+      const saved = cloud.saved.get(uid);
+      if (!saved && syncedBefore && cloud.deleted.has(uid)) {
+        // As the SDK does when it finds the account gone.
+        go(null);
+        return null;
+      }
+      const account = saved ? fromAccount(saved) : null;
+      const merged = account ? mergePlayer(local, account) : local;
+      if (!account || !samePlayer(merged, account)) cloud.saved.set(uid, toAccount(merged));
       return merged;
     },
   };
 });
 
-const inAccount = (uid: string) => (cloud.saved.get(uid) as PlayerData | undefined)?.scores.map((e) => e.score) ?? null;
+const inAccount = (uid: string) => String(cloud.saved.get(uid)?.scores ?? '').split(',').map((run) => Number(run.split('|')[1]));
+const musicOf = (uid: string) => (cloud.saved.get(uid)?.settings as { music: number }).music;
 const signIn = async (uid: string) => {
   cloud.current = uid;
   cloud.tell({ uid, email: `${uid}@example.com`, password: true });
@@ -73,6 +81,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   store.clear();
   cloud.saved.clear();
+  cloud.deleted.clear();
   Object.assign(cloud, { online: true, hold: null, current: null });
 });
 
@@ -181,7 +190,8 @@ describe('accounts', () => {
     await signIn('ann');
     a.play(70000);
     await settle();
-    const otherDevice = new Map(store);
+    // It still has something unsaved, which must not keep the data there either.
+    const otherDevice = new Map(store).set('hb.u.ann.pending', '1');
     await a.account.delete('pw');
     expect(cloud.saved.size).toBe(0);
     expect([...store.keys()].filter((k) => k.includes('ann'))).toEqual([]);
@@ -194,5 +204,126 @@ describe('accounts', () => {
     expect(cloud.saved.size).toBe(0);
     expect(b.account.signedIn).toBe(false);
     expect(b.mine()).toEqual([]);
+    expect([...store.keys()].filter((k) => k.includes('ann'))).toEqual([]);
+  });
+
+  it('the last settings change wins, whatever the devices think the time is', async () => {
+    vi.setSystemTime(new Date('2027-01-08T12:00:00Z'));
+    const fast = await open();
+    await signIn('ann');
+    fast.settings.music = 1;
+    fast.saveSettings();
+    await settle();
+    store.clear();
+    vi.setSystemTime(new Date('2027-01-01T12:00:00Z'));
+    const b = await open();
+    await settle();
+    expect(b.settings.music).toBe(1);
+    b.settings.music = 0;
+    b.saveSettings();
+    await settle();
+    expect([b.settings.music, musicOf('ann')]).toEqual([0, 0]);
+  });
+
+  it('a graphics change does not undo a volume change from another device', async () => {
+    const b = await open();
+    await signIn('ann');
+    const saved = cloud.saved.get('ann')!;
+    cloud.saved.set('ann', { ...saved, settings: { ...(saved.settings as object), music: 0 } });
+    b.settings.quality = 'low';
+    b.saveSettings();
+    await settle();
+    expect([b.settings.music, musicOf('ann'), b.settings.quality]).toEqual([0, 0, 'low']);
+  });
+
+  it('settings changed offline survive a reload, and a change during a save is kept', async () => {
+    const a = await open();
+    await signIn('ann');
+    cloud.online = false;
+    a.settings.music = 0.1;
+    a.saveSettings();
+    await settle();
+    cloud.online = true;
+    const b = await open();
+    await settle();
+    expect([b.settings.music, musicOf('ann')]).toEqual([0.1, 0.1]);
+    let release = () => {};
+    cloud.hold = new Promise((r) => (release = r));
+    b.settings.music = 0.2;
+    b.saveSettings();
+    await vi.advanceTimersByTimeAsync(2000);
+    b.settings.music = 0.3;
+    b.saveSettings();
+    cloud.hold = null;
+    release();
+    await settle();
+    expect([b.settings.music, musicOf('ann')]).toEqual([0.3, 0.3]);
+  });
+
+  it('a player who takes over during a save is synced too', async () => {
+    const p = await open();
+    await signIn('ann');
+    let release = () => {};
+    cloud.hold = new Promise((r) => (release = r));
+    p.play(70000);
+    await vi.advanceTimersByTimeAsync(2000);
+    cloud.tell(null);
+    await signIn('bob');
+    cloud.hold = null;
+    release();
+    await settle();
+    expect([cloud.saved.has('bob'), p.account.saveState, p.mine()]).toEqual([true, 'saved', []]);
+    expect(inAccount('bob')).not.toContain(70000);
+  });
+
+  it('switching straight to another player leaves nothing behind', async () => {
+    const p = await open();
+    await signIn('ann');
+    p.play(70000);
+    await settle();
+    await signIn('bob');
+    await settle();
+    expect(p.mine()).toEqual([]);
+    expect([...store.keys()].filter((k) => k.includes('ann'))).toEqual([]);
+  });
+
+  it('a guest run survives signing in and out again while offline', async () => {
+    const p = await open();
+    await signIn('ann');
+    await signIn('bob');
+    await p.account.signOut();
+    p.play(80000);
+    cloud.online = false;
+    await signIn('ann');
+    await settle();
+    await p.account.signOut();
+    cloud.online = true;
+    await signIn('ann');
+    await settle();
+    expect(p.mine()).toEqual([80000]);
+    expect(inAccount('ann')).toContain(80000);
+  });
+
+  it('a fractional score does not multiply', async () => {
+    const p = await open();
+    await signIn('ann');
+    p.play(70000.5);
+    for (let i = 0; i < 4; i++) {
+      await settle();
+      p.account.retry();
+    }
+    expect(p.mine()).toHaveLength(1);
+  });
+
+  it('data lost by the database is put back from the browser', async () => {
+    const p = await open();
+    await signIn('ann');
+    p.play(70000);
+    await settle();
+    cloud.saved.clear();
+    p.account.retry();
+    await settle();
+    expect(p.mine()).toEqual([70000]);
+    expect(inAccount('ann')).toContain(70000);
   });
 });

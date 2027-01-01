@@ -46,9 +46,16 @@ export function parseSettings(text: string | null): Settings {
 
 export const settings: Settings = parseSettings(readSaved('settings'));
 
+/** The settings that follow a player between devices. Graphics quality and reduced effects suit the device, so they stay on it. */
+export type SyncedSettings = Pick<Settings, 'crt' | 'mouseAim' | 'music' | 'sfx'>;
+export const syncedPart = ({ crt, mouseAim, music, sfx }: SyncedSettings): SyncedSettings => ({ crt, mouseAim, music, sfx });
+export const sameSettings = (a: SyncedSettings, b: SyncedSettings): boolean =>
+  a.crt === b.crt && a.mouseAim === b.mouseAim && a.music === b.music && a.sfx === b.sfx;
+
 export function saveSettings(): void {
+  // Marked until it reaches the account. Comparing times instead would trust every device's clock.
+  if (!sameSettings(settings, parseSettings(readSaved('settings')))) writeSaved('settingsChanged', '1');
   writeSaved('settings', JSON.stringify(settings));
-  writeSaved('settingsAt', String(Date.now()));
   progressChanged();
 }
 
