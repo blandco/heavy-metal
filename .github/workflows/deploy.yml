@@ -1,0 +1,48 @@
+name: Test and deploy
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  id-token: write
+# Queue deploys so an older commit never lands on top of a newer one.
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/811428642862/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+          service_account: firebase-github-deploy@heavy-metal-game.iam.gserviceaccount.com
+          token_format: access_token
+          create_credentials_file: false
+      - name: Deploy to Firebase Hosting
+        env:
+          FIREBASE_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: npx --yes firebase-tools@15.22.4 deploy --only hosting --project heavy-metal-game
+      - name: Check the live site serves this build
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if curl -fsS https://heavy-metal-game.web.app/ | cmp -s - dist/index.html; then
+              for file in $(cd dist && find assets atlases audio fonts -type f); do
+                curl -fsS "https://heavy-metal-game.web.app/$file" | cmp - "dist/$file" || exit 1
+              done
+              echo "The live site matches this build."
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "The live site does not match this build."
+          exit 1
