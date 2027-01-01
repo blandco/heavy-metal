@@ -1,6 +1,6 @@
 import { SYNTH_RATE, createNoise, normalize } from './dsp';
 
-/** Where "BREAKER" starts in the placeholder clip, before any pitch change. */
+/** Where "METAL" starts in the placeholder clip, before any pitch change. */
 export const PLACEHOLDER_SECOND_BEAT = 0.58;
 
 interface Phone {
@@ -13,22 +13,21 @@ interface Phone {
 const p = (time: number, f1: number, f2: number, f3: number, voice: number, breath: number): Phone =>
   ({ time, formants: [f1, f2, f3], voice, breath });
 
-/** "HEAVY BREAKER" as formant targets; values between entries are interpolated. */
+/** "HEAVY METAL" as formant targets; values between entries are interpolated. */
 const PHONES: Phone[] = [
   p(0, 560, 1750, 2500, 0, 0), p(0.02, 560, 1750, 2500, 0, 0.5), p(0.07, 580, 1800, 2500, 0.3, 0.4),
   p(0.1, 600, 1800, 2500, 1, 0.05), p(0.24, 560, 1700, 2450, 1, 0.04),
   p(0.28, 260, 1100, 2300, 0.4, 0.16), p(0.32, 260, 1200, 2300, 0.4, 0.14),
   p(0.36, 310, 2200, 2900, 0.95, 0.03), p(0.48, 300, 2250, 2950, 0.7, 0.03),
-  p(0.52, 300, 2200, 2900, 0, 0), p(0.565, 220, 800, 2200, 0, 0),
-  p(0.575, 250, 900, 2200, 0.2, 0.7), p(0.59, 320, 1050, 1500, 0.8, 0.1),
-  p(0.66, 360, 1150, 1600, 1, 0.03), p(0.72, 500, 1850, 2500, 1, 0.03),
-  p(0.86, 340, 2200, 2700, 0.95, 0.03), p(0.885, 320, 2100, 2500, 0, 0),
-  p(0.945, 400, 1800, 2300, 0, 0), p(0.955, 450, 1800, 2300, 0, 0.9),
-  p(0.985, 460, 1500, 1900, 0.3, 0.3), p(1.01, 490, 1350, 1700, 1, 0.04),
-  p(1.22, 480, 1300, 1650, 0.8, 0.04), p(1.38, 460, 1280, 1650, 0, 0),
+  p(0.52, 300, 2200, 2900, 0, 0), p(0.575, 250, 1100, 2200, 0, 0),
+  p(0.59, 250, 1100, 2200, 0.7, 0.01), p(0.65, 260, 1150, 2200, 0.7, 0.01), p(0.68, 540, 1700, 2450, 1, 0.03),
+  p(0.84, 560, 1800, 2500, 0.95, 0.03), p(0.87, 450, 1800, 2600, 0, 0),
+  p(0.925, 420, 1800, 2700, 0, 0), p(0.935, 420, 1900, 2800, 0, 0.9),
+  p(0.965, 480, 1400, 2500, 0.4, 0.3), p(0.99, 500, 1150, 2500, 1, 0.04),
+  p(1.1, 430, 900, 2550, 1, 0.03), p(1.24, 400, 820, 2600, 0.8, 0.03), p(1.38, 390, 800, 2600, 0, 0),
 ];
 
-/** A shouted robot stand-in until public/audio/announcer.wav exists. */
+/** A shouted robot stand-in until public/audio/heavy-metal.wav exists. */
 export function renderPlaceholderVoice(): Float32Array {
   const out = new Float32Array(Math.ceil(1.45 * SYNTH_RATE));
   const noise = createNoise(99);

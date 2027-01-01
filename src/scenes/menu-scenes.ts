@@ -127,12 +127,12 @@ export class TitleScene extends Phaser.Scene {
     const now = (this.entrance = before + ticks);
     const { audio } = services;
     const first = METAL_SILENCE_TICKS;
-    const second = first + Math.round(audio.metalBeat * 60);
+    const second = first + Math.round(audio.announcerSecondBeat * 60);
     const passed = (at: number) => before < at && now >= at;
     if (passed(first)) {
       audio.endSilence();
       audio.play('nameHit');
-      audio.playMetalShout();
+      audio.playAnnouncer();
       this.view.effects.shake(6);
     }
     if (passed(second)) {
@@ -195,8 +195,7 @@ export class TitleScene extends Phaser.Scene {
       {
         label: () => (metal ? 'Start loud' : 'Start'),
         choose: (e) => {
-          if (metal) services.audio.playMetalShout();
-          else services.audio.playAnnouncer();
+          services.audio.playAnnouncer();
           this.scene.start('game', { devices: [e.device], mode: services.mode, level: this.shaft } satisfies GameStart);
         },
       },

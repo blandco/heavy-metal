@@ -3,7 +3,7 @@ import data from '../data/modules.json';
 export type ModuleId = 'coil' | 'lens' | 'piston' | 'core';
 export const MODULE_IDS = data.order as ModuleId[];
 
-/** The team's shared set of HEAVY BREAKER modules. */
+/** The team's shared set of HEAVY METAL modules. */
 export class ModuleSet {
   private readonly held = new Set<ModuleId>();
 

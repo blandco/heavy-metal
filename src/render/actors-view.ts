@@ -15,7 +15,7 @@ import { ENEMY_LOOKS } from './enemy-looks';
 const LAMP = 0xffe9b0;
 const FLASH_SECONDS = 0.06;
 const RECOIL_PIXELS = 3;
-const TORSO: Record<BulletKind, string> = { rivetGun: 'rivet', brineCutter: 'cutter', heavyBreaker: 'breaker' };
+const TORSO: Record<BulletKind, string> = { rivetGun: 'rivet', brineCutter: 'cutter', heavyMetal: 'heavyMetal' };
 const MODULE_LIGHT = 0xffb45a;
 
 /** Legs follow movement and the torso follows aim, so the two stay independent. */
@@ -63,20 +63,20 @@ export class PlayerView {
     const { x, y } = lerp(p, f.alpha);
     const aim = DIR_VECTORS[p.aim]!;
     const depth = actorDepth(y, f.camY);
-    const breaker = f.world.wields(p);
+    const superWeapon = f.world.wields(p);
     // Metal mode has the gun without the shield, and fires it for minutes, so it glows less.
     const { metal } = f.world;
-    const kind: BulletKind = breaker ? 'heavyBreaker' : p.weapon;
+    const kind: BulletKind = superWeapon ? 'heavyMetal' : p.weapon;
 
     const walkFrame = this.stepLegs(p, f);
     // Blink during the grace period after a hit.
-    const blink = p.invulnerable > 0 && (metal || !breaker) && Math.floor(p.invulnerable / 4) % 2 === 0;
+    const blink = p.invulnerable > 0 && (metal || !superWeapon) && Math.floor(p.invulnerable / 4) % 2 === 0;
     const alpha = !blink ? 1 : settings.reducedEffects ? 0.8 : 0.35;
     const sink = p.inWater ? 4 : 0;
     this.legs.show(`${hero}_legs_${walkFrame}`, x, y + sink, depth, { wet: p.inWater, alpha: p.inWater ? 0.45 * alpha : alpha, time: f.time });
 
     this.recoil = Math.max(0, this.recoil - f.dt * 11);
-    const kick = this.recoil * RECOIL_PIXELS * (breaker ? 2 : 1);
+    const kick = this.recoil * RECOIL_PIXELS * (superWeapon ? 2 : 1);
     const bob = walkFrame.startsWith('walk') && Number(walkFrame.at(-1)) % 4 >= 2 ? 1 : 0;
     this.torso.show(`${hero}_torso_${TORSO[kind]}_${DIR_NAMES[p.aim]}`,
       Math.round(x - aim.x * kick), Math.round(y - aim.y * kick) + sink - bob, depth + 0.003, { glow: 1, wet: p.inWater, alpha, time: f.time });
@@ -88,13 +88,13 @@ export class PlayerView {
     if (this.flash > 0) {
       const step = Math.min(sprites.fx.muzzle - 1, Math.floor((1 - this.flash / FLASH_SECONDS) * sprites.fx.muzzle));
       this.muzzle.setFrame(muzzleFrame(p.aim, step)).setPosition(Math.round(mx), Math.round(my) - LIFT)
-        .setDepth(aim.y < -0.1 ? depth - 0.001 : depth + 0.01).setScale(breaker ? 1.8 : 1);
-      f.rig.add(mx, my, breaker ? 200 : 125, breaker ? 0xff8f33 : 0xffc27a, settings.reducedEffects || metal ? 0.6 : 1.3, 4);
+        .setDepth(aim.y < -0.1 ? depth - 0.001 : depth + 0.01).setScale(superWeapon ? 1.8 : 1);
+      f.rig.add(mx, my, superWeapon ? 200 : 125, superWeapon ? 0xff8f33 : 0xffc27a, settings.reducedEffects || metal ? 0.6 : 1.3, 4);
     }
     // A pool of light around the diver and a longer one along the beam.
     f.rig.add(x, y - 10, 100, LAMP, 0.75 * f.lamps, 10);
     f.rig.add(x + aim.x * 78, y + aim.y * 78 - 10, 150, LAMP, 1.05 * f.lamps, 9);
-    if (breaker && !metal) f.rig.add(x, y, 190, 0xff7a1a, 0.6 + Math.sin(f.time * 14) * 0.12, 8);
+    if (superWeapon && !metal) f.rig.add(x, y, 190, 0xff7a1a, 0.6 + Math.sin(f.time * 14) * 0.12, 8);
   }
 
   private stepLegs(p: Player, f: Frame): string {
@@ -194,7 +194,7 @@ export class ActorsView {
       const b = bullets.items[i]!;
       const { x, y } = lerp(b, f.alpha);
       image.setFrame(`bullet_${b.kind}_${DIR_NAMES[b.dir]}`).setPosition(x, y - LIFT);
-      const big = b.kind === 'heavyBreaker';
+      const big = b.kind === 'heavyMetal';
       if (big || i % 3 === 0) f.rig.add(x, y, big ? 130 : 46, b.kind === 'brineCutter' ? 0x86eadb : 0xff9a3d, big ? (f.world.metal ? 0.4 : 0.9) : 0.5, big ? 2.5 : 0.8);
     });
     this.charges.forEach((image, i) => {

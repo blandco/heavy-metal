@@ -204,7 +204,7 @@ const effects: Record<string, (x: number, y: number) => SimEvent> = {
   'Challenge won': (x, y) => ({ type: 'challengeWon', x, y, kind: 'nest' }),
   'Boss defeated': (x, y) => ({ type: 'bossDefeated', x, y }),
   'Boss slam': (x, y) => ({ type: 'bossSlam', x, y }),
-  'Breaker blast': (x, y) => ({ type: 'breakerBlast', x, y }),
+  'Super weapon blast': (x, y) => ({ type: 'superWeaponBlast', x, y }),
 };
 for (const [label, make] of Object.entries(effects)) button('effects', label, () => stage.world && stage.fire(make));
 button('effects', 'Flood water', () => (stage.flooded = !stage.flooded));

@@ -21,8 +21,8 @@
     "angles": [-14, 14],
     "pierce": true
   },
-  "heavyBreaker": {
-    "name": "Heavy Breaker",
+  "heavyMetal": {
+    "name": "Heavy Metal",
     "fireIntervalTicks": 7,
     "bulletSpeed": 560,
     "bulletRadius": 20,

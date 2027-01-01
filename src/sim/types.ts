@@ -26,7 +26,7 @@ export interface Moving {
 }
 
 export type PrimaryWeapon = 'rivetGun' | 'brineCutter';
-export type BulletKind = PrimaryWeapon | 'heavyBreaker';
+export type BulletKind = PrimaryWeapon | 'heavyMetal';
 
 export interface Player extends Moving {
   readonly id: number;
@@ -160,8 +160,8 @@ export type SimEvent =
   | { type: 'sequenceSlam'; index: number }
   | { type: 'sequenceName'; word: 0 | 1 }
   | { type: 'sequenceEnded' }
-  | { type: 'breakerBlast'; x: number; y: number }
-  | { type: 'breakerEnded' }
+  | { type: 'superWeaponBlast'; x: number; y: number }
+  | { type: 'superWeaponEnded' }
   | { type: 'bossArrived' }
   | { type: 'bossCharge'; x: number; y: number }
   /** A boss's armor broke open for a while. */

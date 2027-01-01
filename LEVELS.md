@@ -59,7 +59,7 @@ Each kind of part has a rules entry and a look. For enemies and bosses the compi
 | Song | none | `SONGS` in `audio/music.ts` | none |
 | Map letter | none | `ENTITIES` or `TILES` in `sim/level.ts` | `render/level-view.ts` for tiles |
 
-A boss gets more stages by returning `true` from `nextStage`. The shared `Boss` class handles health, the HEAVY BREAKER damage cap and missing-module drops.
+A boss gets more stages by returning `true` from `nextStage`. The shared `Boss` class handles health, the HEAVY METAL damage cap and missing-module drops.
 
 A theme atlas may include its own `pillar_0` or `crystal_{n}`. Anything it leaves out comes from `props`.
 

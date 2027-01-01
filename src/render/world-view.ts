@@ -114,11 +114,11 @@ export class WorldView {
         this.actors.player(e.player).shot();
         const d = DIR_VECTORS[e.dir]!;
         if (e.kind === 'rivetGun') fx.casing(e.x - d.x * 14, e.y - d.y * 14, e.dir);
-        if (e.kind === 'heavyBreaker') fx.shake(this.world.metal ? 0.7 : 2.2);
+        if (e.kind === 'heavyMetal') fx.shake(this.world.metal ? 0.7 : 2.2);
         break;
       }
       case 'bulletHitWall':
-        fx.sparks(e.x, e.y, DIR_ANGLES[e.dir]! + Math.PI, 1.1, e.kind === 'heavyBreaker' ? 12 : 4);
+        fx.sparks(e.x, e.y, DIR_ANGLES[e.dir]! + Math.PI, 1.1, e.kind === 'heavyMetal' ? 12 : 4);
         fx.saltSpray(e.x, e.y, 2);
         break;
       case 'tileHit': fx.sparks(e.x, e.y, 0, Math.PI, 3); break;
@@ -189,7 +189,7 @@ export class WorldView {
         fx.sparks(e.x, e.y, 0, Math.PI, 14);
         break;
       case 'challengeWon': fx.shockwave(e.x, e.y, 1.6, 0xffd873, 0.5); break;
-      case 'breakerBlast':
+      case 'superWeaponBlast':
         fx.shockwave(e.x, e.y, 5, 0xff8f33, 0.6);
         fx.shockwave(e.x, e.y, 3, 0xffe79c, 0.45);
         fx.flash(e.x, e.y, 420, 0xffa63d, 1.4, 0.5);

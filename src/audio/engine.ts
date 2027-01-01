@@ -1,6 +1,4 @@
 import { ANNOUNCER_DEFAULTS, loadAnnouncerClip, renderAnnouncer, secondBeatSeconds } from './announcer';
-import { GAME_CONFIG } from '../config/game.config';
-import metalData from '../data/metal.json';
 import { SYNTH_RATE } from './dsp';
 import type { SongName } from './music';
 import type { RenderedAudio } from './render-worker';
@@ -35,9 +33,6 @@ export class AudioEngine {
   private readonly lastPlayed = new Map<SfxName, number>();
   private readonly voices = new Set<AudioBufferSourceNode>();
   private announcer: AudioBuffer | null = null;
-  /** The hidden mode's own shout, or null without a recording. */
-  private metalShout: AudioBuffer | null = null;
-  private metalSecondBeat = 0;
   private wanted: SongName | null = null;
   private current: { name: SongName; source: AudioBufferSourceNode; gain: GainNode } | null = null;
 
@@ -85,17 +80,6 @@ export class AudioEngine {
 
   playAnnouncer(): void {
     this.startAnnouncer(0);
-  }
-
-  /** Seconds from HEAVY to METAL. */
-  get metalBeat(): number {
-    return this.metalShout ? this.metalSecondBeat : this.announcerSecondBeat;
-  }
-
-  /** Shouts the hidden mode's name. Without its recording, only HEAVY, and a crash finishes it. */
-  playMetalShout(): void {
-    this.startAnnouncer(0, this.metalShout ?? this.announcer);
-    if (!this.metalShout) this.shout?.source.stop(this.context.currentTime + this.announcerSecondBeat - 0.04);
   }
 
   stopAnnouncer(): void {
@@ -225,10 +209,6 @@ export class AudioEngine {
       const clip = await loadAnnouncerClip(this.context);
       this.announcer = await renderAnnouncer(clip.buffer, ANNOUNCER_DEFAULTS);
       this.announcerSecondBeat = secondBeatSeconds(ANNOUNCER_DEFAULTS, clip.recorded);
-      const metal = await loadAnnouncerClip(this.context, GAME_CONFIG.metalAnnouncerPath);
-      if (!metal.recorded) return;
-      this.metalSecondBeat = secondBeatSeconds({ ...ANNOUNCER_DEFAULTS, secondBeatSeconds: metalData.announcerSecondBeatSeconds }, true);
-      this.metalShout = await renderAnnouncer(metal.buffer, ANNOUNCER_DEFAULTS);
     } catch (error) {
       console.error('Announcer could not be prepared.', error);
     }

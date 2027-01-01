@@ -49,7 +49,7 @@ describe('ModuleSet', () => {
   });
 });
 
-describe('HEAVY BREAKER', () => {
+describe('HEAVY METAL', () => {
   it('freezes play and runs its beats in order, with 150ms of silence', () => {
     const w = room();
     const e = w.spawnEnemy('turret', 100, w.camY + 100, false)!;
@@ -81,14 +81,14 @@ describe('HEAVY BREAKER', () => {
     const w = new World(roomData(), 2);
     w.grantAllModules(1);
     while (w.sequence) w.step([null, null]);
-    expect(w.breaker!.owner).toBe(1);
-    expect(modulesData.breakerTicks).toBe(1200);
+    expect(w.superWeapon!.owner).toBe(1);
+    expect(modulesData.superWeaponTicks).toBe(1200);
     expect(w.isShielded(w.players[1]!)).toBe(true);
     expect(w.isShielded(w.players[0]!)).toBe(false);
     run(w, 1199);
-    expect(w.breaker).not.toBeNull();
+    expect(w.superWeapon).not.toBeNull();
     run(w, 1);
-    expect(w.breaker).toBeNull();
+    expect(w.superWeapon).toBeNull();
   });
 
   it('opens with a blast that hurts the boss, and ends with a moment of grace', () => {
@@ -100,10 +100,10 @@ describe('HEAVY BREAKER', () => {
     w.grantAllModules();
     while (w.sequence) w.step([null]);
     expect(w.boss!.hp).toBe(w.boss!.maxHp - modulesData.blastDamage);
-    w.breaker!.ticksLeft = 1;
+    w.superWeapon!.ticksLeft = 1;
     w.players[0]!.invulnerable = 0;
     run(w, 1, { fire: true });
-    expect(w.breaker).toBeNull();
+    expect(w.superWeapon).toBeNull();
     expect(w.players[0]!.invulnerable).toBeGreaterThan(0);
   });
 
@@ -124,16 +124,16 @@ describe('HEAVY BREAKER', () => {
     w.skipToBoss();
     run(w, bossData.dredger.introTicks + 5);
     const boss = w.boss!;
-    w.breaker = { owner: 0, ticksLeft: 1200, bossDamage: 0 };
-    for (let i = 0; i < 500; i++) boss.hit(90, 'breaker', w);
+    w.superWeapon = { owner: 0, ticksLeft: 1200, bossDamage: 0 };
+    for (let i = 0; i < 500; i++) boss.hit(90, 'superWeapon', w);
     expect(boss.hp).toBeCloseTo(boss.maxHp * (1 - modulesData.bossDamageCapFraction));
     boss.hp = 50;
-    w.breaker.bossDamage = 0;
-    for (let i = 0; i < 50; i++) boss.hit(90, 'breaker', w);
+    w.superWeapon.bossDamage = 0;
+    for (let i = 0; i < 50; i++) boss.hit(90, 'superWeapon', w);
     expect(boss.hp).toBe(1);
     // Shots still flying when the weapon runs out do nothing either.
-    w.breaker = null;
-    boss.hit(90, 'breaker', w);
+    w.superWeapon = null;
+    boss.hit(90, 'superWeapon', w);
     expect(boss.hp).toBe(1);
     boss.hit(10, 'shot', w);
     expect(boss.state).toBe('defeated');

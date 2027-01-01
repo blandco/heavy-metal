@@ -1,5 +1,5 @@
 import modules from '../../data/modules.json';
-import { applyDamage, breakerBossDamage } from '../damage';
+import { applyDamage, superWeaponBossDamage } from '../damage';
 import type { DamageSource } from '../enemies/behavior';
 import type { Moving } from '../types';
 import type { World } from '../world';
@@ -82,10 +82,10 @@ export abstract class Boss implements Moving {
     if (!this.fighting) return 0;
     let landed = this.soften(amount, source, world);
     // Metal mode has no other gun, so there the weapon may finish the job.
-    if (source === 'breaker' && !world.metal) {
-      if (!world.breaker) return 0;
-      landed = breakerBossDamage(this.hp, landed, world.breaker.bossDamage, this.maxHp * modules.bossDamageCapFraction);
-      world.breaker.bossDamage += landed;
+    if (source === 'superWeapon' && !world.metal) {
+      if (!world.superWeapon) return 0;
+      landed = superWeaponBossDamage(this.hp, landed, world.superWeapon.bossDamage, this.maxHp * modules.bossDamageCapFraction);
+      world.superWeapon.bossDamage += landed;
     }
     const before = this.hp;
     const { dealt, killed } = applyDamage(this, landed);

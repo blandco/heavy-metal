@@ -12,9 +12,9 @@ describe('metal mode', () => {
     const w = metalRoom(2);
     run(w, 1500, { fire: true }, { fire: true });
     const last = eventsOf(w, 'shot').slice(-4);
-    expect(last.every((e) => e.kind === 'heavyBreaker')).toBe(true);
+    expect(last.every((e) => e.kind === 'heavyMetal')).toBe(true);
     expect(new Set(last.map((e) => e.player)).size).toBe(2);
-    expect(eventsOf(w, 'breakerEnded')).toHaveLength(0);
+    expect(eventsOf(w, 'superWeaponEnded')).toHaveLength(0);
   });
 
   it('has no shield, one life and no continue', () => {
@@ -35,7 +35,7 @@ describe('metal mode', () => {
     w.godMode = true;
     run(w, bossData.dredger.introTicks + 2);
     expect(w.boss!.maxHp).toBe(bossData.dredger.hp * metalData.bossHpScale);
-    w.boss!.hit(w.boss!.maxHp, 'breaker', w);
+    w.boss!.hit(w.boss!.maxHp, 'superWeapon', w);
     expect(w.boss!.beaten).toBe(true);
     run(w, bossData.dredger.defeatTicks + 2);
     expect(w.status).toBe('cleared');
@@ -50,7 +50,7 @@ describe('metal mode', () => {
     expect(w.pickups.count).toBe(0);
     expect(w.enemyBullets.count).toBe(0);
     expect(p.armor).toBe(1 + metalData.challengeArmor);
-    expect(eventsOf(w, 'breakerBlast')).toHaveLength(1);
+    expect(eventsOf(w, 'superWeaponBlast')).toHaveLength(1);
     w.grantAllModules();
     expect(w.sequence).toBeNull();
   });

@@ -151,7 +151,7 @@ describe('challenges', () => {
   const won = (w: World) => eventsOf(w, 'challengeWon').length;
   const lost = (w: World) => eventsOf(w, 'challengeFailed').length;
 
-  it('chain: hulks shrug off shots, charges and the breaker, and fall to carts', () => {
+  it('chain: hulks shrug off shots, charges and the superWeapon, and fall to carts', () => {
     const w = start('1');
     const husks = () => w.enemies.items.slice(0, w.enemies.count).filter((e) => e.kind === 'husk');
     expect(husks()).toHaveLength(challenges.chain.husks);
@@ -342,15 +342,15 @@ describe('the Foundry Heart', () => {
     expect(w.status).toBe('cleared');
   });
 
-  it('one HEAVY BREAKER cannot carry its damage cap over, nor finish either stage', () => {
+  it('one HEAVY METAL cannot carry its damage cap over, nor finish either stage', () => {
     const { w, boss } = fight();
-    w.breaker = { owner: 0, ticksLeft: 600, bossDamage: 0 };
-    for (let i = 0; i < 500; i++) boss.hit(500, 'breaker', w);
+    w.superWeapon = { owner: 0, ticksLeft: 600, bossDamage: 0 };
+    for (let i = 0; i < 500; i++) boss.hit(500, 'superWeapon', w);
     expect(boss.stage).toBe(1);
     boss.hit(99999, 'cart', w);
     run(w, bossData.foundryHeart.burstTicks + 1);
-    w.breaker ??= { owner: 0, ticksLeft: 600, bossDamage: 0 };
-    for (let i = 0; i < 500; i++) boss.hit(500, 'breaker', w);
+    w.superWeapon ??= { owner: 0, ticksLeft: 600, bossDamage: 0 };
+    for (let i = 0; i < 500; i++) boss.hit(500, 'superWeapon', w);
     expect(boss.stage).toBe(2);
     expect(boss.beaten).toBe(false);
   });

@@ -34,7 +34,7 @@ let renderId = 0;
 const clip = await loadAnnouncerClip(context);
 $('source').textContent = clip.recorded
   ? `Using your recording, ${clip.buffer.duration.toFixed(2)} s. The orange line should sit where the second word starts.`
-  : 'No recording found at public/audio/announcer.wav, so this is the synthesized placeholder.';
+  : 'No recording found at public/audio/heavy-metal.wav, so this is the synthesized placeholder.';
 
 for (const s of SLIDERS) {
   const label = document.createElement('label');

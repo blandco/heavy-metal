@@ -49,11 +49,11 @@ describe.each(LEVELS)('$name', (data) => {
     expect(data.outro).toBeTruthy();
   });
 
-  it('a bot can win HEAVY BREAKER and finish it', () => {
+  it('a bot can win HEAVY METAL and finish it', () => {
     const run = finish(data);
     expect(run.status).toBe('cleared');
-    expect(run.firstBreaker).toBeGreaterThan(0);
-    expect(run.firstBreaker).toBeLessThan(90);
+    expect(run.firstSuperWeapon).toBeGreaterThan(0);
+    expect(run.firstSuperWeapon).toBeLessThan(90);
     // It never misses or hesitates, so people take roughly half as long again.
     expect(run.seconds).toBeGreaterThan(90);
     expect(run.seconds).toBeLessThan(240);
@@ -117,13 +117,13 @@ function finish(data: LevelData) {
   const w = new World(data);
   w.godMode = true;
   const cache = new Map<string, Int32Array>();
-  let firstBreaker = 0;
+  let firstSuperWeapon = 0;
   let realTicks = 0;
   while (w.status === 'playing' && realTicks < 60 * 420) {
     w.events.length = 0;
     w.step([bot(w, cache)]);
     realTicks++;
-    if (!firstBreaker && w.events.some((e) => e.type === 'sequenceStarted')) firstBreaker = realTicks / 60;
+    if (!firstSuperWeapon && w.events.some((e) => e.type === 'sequenceStarted')) firstSuperWeapon = realTicks / 60;
   }
-  return { status: w.status, firstBreaker, seconds: realTicks / 60 };
+  return { status: w.status, firstSuperWeapon, seconds: realTicks / 60 };
 }

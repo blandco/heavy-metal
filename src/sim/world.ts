@@ -19,7 +19,7 @@ import { MODULE_IDS, ModuleSet, type ModuleId } from './modules';
 import { Pool } from './pool';
 import { createRng } from './rng';
 import { Score, clearBonus, type ClearBonus } from './scoring';
-import { BreakerSequence } from './sequence';
+import { SuperWeaponSequence } from './sequence';
 import {
   IDLE_INPUT, type Bullet, type Charge, type Enemy, type EnemyBullet, type EnemyKind, type Lob, type Moving,
   type Pickup, type PickupKind, type Player, type PlayerInput, type SimEvent,
@@ -35,11 +35,11 @@ const CAMERA_MAX_STEP = 3.5;
 const PICKUP_RADIUS = 22;
 const ENEMY_BULLET_RADIUS = 4;
 
-/** Metal: unlimited HEAVY BREAKER without its shield, one life, and a much angrier mine. */
+/** Metal: unlimited HEAVY METAL without its shield, one life, and a much angrier mine. */
 export type Mode = 'normal' | 'metal';
 export type WorldStatus = 'playing' | 'continue' | 'gameover' | 'cleared';
 
-export interface Breaker {
+export interface SuperWeapon {
   owner: number;
   ticksLeft: number;
   bossDamage: number;
@@ -76,8 +76,8 @@ export class World {
   readonly score = new Score();
   readonly challenges = new Challenges();
   readonly challengePoints = scoring.challengePoints;
-  sequence: BreakerSequence | null = null;
-  breaker: Breaker | null = null;
+  sequence: SuperWeaponSequence | null = null;
+  superWeapon: SuperWeapon | null = null;
   boss: Boss | null = null;
   bonus: ClearBonus | null = null;
   camY: number;
@@ -85,7 +85,7 @@ export class World {
   readonly metal: boolean;
   continuesLeft: number;
   continueTicksLeft = 0;
-  /** Set from the announcer clip, so BREAKER lands on its word. */
+  /** Set from the announcer clip, so METAL lands on its word. */
   secondBeatTicks = 44;
   /** Debug only. */
   godMode = false;
@@ -316,8 +316,8 @@ export class World {
 
     this.tick++;
     this.score.tick();
-    if (this.breaker && --this.breaker.ticksLeft <= 0) {
-      this.endBreaker(this.breaker);
+    if (this.superWeapon && --this.superWeapon.ticksLeft <= 0) {
+      this.endSuperWeapon(this.superWeapon);
     }
     this.players.forEach((p, i) => this.stepPlayer(p, inputs[i] ?? IDLE_INPUT));
     this.stepCamera();
@@ -427,13 +427,13 @@ export class World {
 
   // ---- Player actions ------------------------------------------------------
 
-  /** Whether this player's gun is the HEAVY BREAKER right now. */
+  /** Whether this player's gun is the HEAVY METAL right now. */
   wields(p: Player): boolean {
-    return this.metal || this.breaker?.owner === p.id;
+    return this.metal || this.superWeapon?.owner === p.id;
   }
 
   isShielded(p: Player): boolean {
-    return this.godMode || this.breaker?.owner === p.id || Boolean(this.boss?.beaten);
+    return this.godMode || this.superWeapon?.owner === p.id || Boolean(this.boss?.beaten);
   }
 
   private stepPlayer(p: Player, input: PlayerInput): void {
@@ -519,7 +519,7 @@ export class World {
   }
 
   private fire(p: Player): void {
-    const kind = this.wields(p) ? 'heavyBreaker' : p.weapon;
+    const kind = this.wields(p) ? 'heavyMetal' : p.weapon;
     const weapon = weapons[kind];
     p.cooldown = Math.max(1, Math.round(weapon.fireIntervalTicks * this.modules.fireIntervalScale));
     const dir = DIR_VECTORS[p.aim]!;
@@ -577,18 +577,18 @@ export class World {
       b.x += b.vx * TICK_SECONDS;
       b.y += b.vy * TICK_SECONDS;
       const spent = this.bulletHitsScenery(b) || this.bulletHitsEnemies(b);
-      if (b.kind === 'heavyBreaker') this.cancelBulletsNear(b.x, b.y, b.radius + 6);
+      if (b.kind === 'heavyMetal') this.cancelBulletsNear(b.x, b.y, b.radius + 6);
       if (spent || --b.ticksLeft <= 0 || !this.inView(b.x, b.y, 24)) this.bullets.release(i);
     }
   }
 
   private bulletHitsScenery(b: Bullet): boolean {
-    const breaker = b.kind === 'heavyBreaker';
-    if (breaker) this.damageTilesNear(b.x, b.y, b.radius + 8, b.damage);
+    const superWeapon = b.kind === 'heavyMetal';
+    if (superWeapon) this.damageTilesNear(b.x, b.y, b.radius + 8, b.damage);
     const col = Math.floor(b.x / TILE);
     const row = Math.floor(b.y / TILE);
     if (!this.level.solidAt(col, row)) return false;
-    if (!breaker) this.damageTile(col, row, b.damage, false);
+    if (!superWeapon) this.damageTile(col, row, b.damage, false);
     this.events.push({ type: 'bulletHitWall', x: b.prevX, y: b.prevY, dir: b.dir, kind: b.kind });
     return true;
   }
@@ -598,18 +598,18 @@ export class World {
       const e = this.enemies.items[i]!;
       if (isUnderground(e) || !this.inView(e.x, e.y, 4) || b.hitIds.includes(e.id)) continue;
       if (Math.hypot(e.x - b.x, e.y - b.y) > enemyRadius(e.kind) + b.radius) continue;
-      if (b.kind !== 'heavyBreaker' && BEHAVIORS[e.kind].blocks?.(e, b.prevX, b.prevY)) {
+      if (b.kind !== 'heavyMetal' && BEHAVIORS[e.kind].blocks?.(e, b.prevX, b.prevY)) {
         this.events.push({ type: 'shotBlocked', x: b.x, y: b.y, dir: b.dir });
         return true;
       }
-      this.hurtEnemy(i, b.damage, b.kind === 'heavyBreaker' ? 'breaker' : 'shot');
+      this.hurtEnemy(i, b.damage, b.kind === 'heavyMetal' ? 'superWeapon' : 'shot');
       if (!b.pierce) return true;
       b.hitIds.push(e.id);
     }
     const boss = this.boss;
     if (boss?.fighting && !b.hitIds.includes(0) && boss.overlaps(b.x, b.y, b.radius)) {
-      const glanced = b.kind !== 'heavyBreaker' && boss.armored;
-      boss.hit(b.damage, b.kind === 'heavyBreaker' ? 'breaker' : 'shot', this);
+      const glanced = b.kind !== 'heavyMetal' && boss.armored;
+      boss.hit(b.damage, b.kind === 'heavyMetal' ? 'superWeapon' : 'shot', this);
       this.events.push(glanced ? { type: 'shotBlocked', x: b.x, y: b.y, dir: b.dir } : { type: 'enemyHit', x: b.x, y: b.y });
       if (!b.pierce) return true;
       b.hitIds.push(0);
@@ -829,8 +829,8 @@ export class World {
       for (let i = this.enemies.count - 1; i >= 0; i--) {
         const e = this.enemies.items[i]!;
         if (!touchHurts(e) || Math.hypot(e.x - p.x, e.y - p.y) > enemyRadius(e.kind) + r - 4) continue;
-        // The breaker's wielder simply runs machines over.
-        if (this.breaker?.owner === p.id) this.hurtEnemy(i, modulesData.blastDamage, 'breaker');
+        // The super weapon's wielder simply runs machines over.
+        if (this.superWeapon?.owner === p.id) this.hurtEnemy(i, modulesData.blastDamage, 'superWeapon');
         else touched = true;
       }
       if (touched) this.hurtPlayer(p);
@@ -913,7 +913,7 @@ export class World {
 
   /** Whether the boss is holding modules this team can still win. */
   get bossHasModules(): boolean {
-    return !this.metal && !this.breaker && !this.sequence && !this.modules.complete && this.modules.count >= modulesData.bossDrops.minHeld;
+    return !this.metal && !this.superWeapon && !this.sequence && !this.modules.complete && this.modules.count >= modulesData.bossDrops.minHeld;
   }
 
   /** The pads are behind the team by now, so a part-built set can still be finished here. */
@@ -989,7 +989,7 @@ export class World {
   collectModule(id: ModuleId, playerId: number, x: number, y: number): void {
     if (this.metal) return;
     if (this.modules.add(id)) this.events.push({ type: 'moduleCollected', x, y, module: id });
-    if (this.modules.complete && !this.sequence) this.sequence = new BreakerSequence(playerId, this.secondBeatTicks);
+    if (this.modules.complete && !this.sequence) this.sequence = new SuperWeaponSequence(playerId, this.secondBeatTicks);
   }
 
   /** Debug and tests: fill the set for a player. */
@@ -998,16 +998,16 @@ export class World {
     if (p) for (const id of MODULE_IDS) this.collectModule(id, playerId, p.x, p.y);
   }
 
-  private endBreaker(breaker: Breaker): void {
-    this.breaker = null;
+  private endSuperWeapon(superWeapon: SuperWeapon): void {
+    this.superWeapon = null;
     // Shots still in the air would otherwise escape the boss damage cap.
     for (let i = this.bullets.count - 1; i >= 0; i--) {
-      if (this.bullets.items[i]!.kind === 'heavyBreaker') this.bullets.release(i);
+      if (this.bullets.items[i]!.kind === 'heavyMetal') this.bullets.release(i);
     }
     // The wielder is often among machines when it runs out.
-    const owner = this.players[breaker.owner]!;
+    const owner = this.players[superWeapon.owner]!;
     owner.invulnerable = Math.max(owner.invulnerable, modulesData.expiryGraceTicks);
-    this.events.push({ type: 'breakerEnded' });
+    this.events.push({ type: 'superWeaponEnded' });
   }
 
   private endSequence(): void {
@@ -1017,7 +1017,7 @@ export class World {
     for (let i = this.pickups.count - 1; i >= 0; i--) {
       if (isModule(this.pickups.items[i]!.kind)) this.pickups.release(i);
     }
-    this.breaker = { owner: owner.id, ticksLeft: modulesData.breakerTicks, bossDamage: this.breaker?.bossDamage ?? 0 };
+    this.superWeapon = { owner: owner.id, ticksLeft: modulesData.superWeaponTicks, bossDamage: this.superWeapon?.bossDamage ?? 0 };
     this.blast(owner.x, owner.y);
   }
 
@@ -1027,10 +1027,10 @@ export class World {
     this.damageTilesNear(x, y, modulesData.blastTileRadius, modulesData.blastDamage);
     for (let i = this.enemies.count - 1; i >= 0; i--) {
       const e = this.enemies.items[i]!;
-      if (this.inView(e.x, e.y, 0)) this.hurtEnemy(i, modulesData.blastDamage, 'breaker');
+      if (this.inView(e.x, e.y, 0)) this.hurtEnemy(i, modulesData.blastDamage, 'superWeapon');
     }
-    this.boss?.hit(modulesData.blastDamage, 'breaker', this);
-    this.events.push({ type: 'breakerBlast', x, y });
+    this.boss?.hit(modulesData.blastDamage, 'superWeapon', this);
+    this.events.push({ type: 'superWeaponBlast', x, y });
   }
 
   /** Debug: jump the camera and players to the boss arena. */

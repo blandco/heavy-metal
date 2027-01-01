@@ -45,7 +45,7 @@ export class FoundryHeart extends Boss {
       world.events.push({ type: 'bossCracked', x: this.x, y: this.y });
       return amount;
     }
-    return this.cracked > 0 || source === 'breaker' ? amount : amount * crucible.armor;
+    return this.cracked > 0 || source === 'superWeapon' ? amount : amount * crucible.armor;
   }
 
   override get armored(): boolean {
@@ -65,7 +65,7 @@ export class FoundryHeart extends Boss {
     this.lanes.length = 0;
     this.cracked = 0;
     // The weapon's cap is per stage, or it would be spent on the shell.
-    if (world.breaker) world.breaker.bossDamage = 0;
+    if (world.superWeapon) world.superWeapon.bossDamage = 0;
     this.setState('burst', burstTicks);
     world.score.kill(crucible.points);
     world.clearArena();

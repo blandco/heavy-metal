@@ -1,7 +1,7 @@
 {
   "order": ["coil", "lens", "piston", "core"],
   "dropTicks": 600,
-  "breakerTicks": 1200,
+  "superWeaponTicks": 1200,
   "blastDamage": 200,
   "blastTileRadius": 150,
   "expiryGraceTicks": 90,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import scoring from '../src/data/scoring.json';
-import { applyDamage, blastDamage, breakerBossDamage, hitPlayer } from '../src/sim/damage';
+import { applyDamage, blastDamage, superWeaponBossDamage, hitPlayer } from '../src/sim/damage';
 import { Score, clearBonus } from '../src/sim/scoring';
 
 describe('damage', () => {
@@ -11,11 +11,11 @@ describe('damage', () => {
     expect(applyDamage(t, 10)).toEqual({ dealt: 0, killed: false });
   });
 
-  it('limits breaker damage to its cap and leaves 1 hp', () => {
-    expect(breakerBossDamage(1000, 90, 0, 400)).toBe(90);
-    expect(breakerBossDamage(1000, 90, 350, 400)).toBe(50);
-    expect(breakerBossDamage(1000, 90, 400, 400)).toBe(0);
-    expect(breakerBossDamage(30, 90, 0, 400)).toBe(29);
+  it('limits super weapon damage to its cap and leaves 1 hp', () => {
+    expect(superWeaponBossDamage(1000, 90, 0, 400)).toBe(90);
+    expect(superWeaponBossDamage(1000, 90, 350, 400)).toBe(50);
+    expect(superWeaponBossDamage(1000, 90, 400, 400)).toBe(0);
+    expect(superWeaponBossDamage(30, 90, 0, 400)).toBe(29);
   });
 
   it('player hits respect shields and grace, then cost a life', () => {

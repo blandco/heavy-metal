@@ -3,15 +3,15 @@ import type { SimEvent } from './types';
 
 const cfg = data.sequence;
 
-/** The frozen HEAVY BREAKER moment, as a fixed timeline of ticks. */
-export class BreakerSequence {
+/** The frozen HEAVY METAL moment, as a fixed timeline of ticks. */
+export class SuperWeaponSequence {
   tick = 0;
   readonly slamTicks: number[];
   readonly nameTicks: [number, number];
   readonly endTick: number;
 
   /** @param owner the player who finished the set
-   *  @param secondBeatTicks ticks between HEAVY and BREAKER in the announcer clip */
+   *  @param secondBeatTicks ticks between HEAVY and METAL in the announcer clip */
   constructor(readonly owner: number, secondBeatTicks: number) {
     const start = cfg.musicCutTick + cfg.silenceTicks;
     this.slamTicks = cfg.slamOffsets.map((o) => start + o);

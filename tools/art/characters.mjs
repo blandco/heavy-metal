@@ -69,7 +69,7 @@ export function buildHeroes() {
       for (let f = 0; f < WALK_FRAMES; f++) {
         addModel(set, `${hero}_legs_walk_${dir}_${f}`, heroLegs(suit, (f / WALK_FRAMES) * Math.PI * 2, true), opts);
       }
-      for (const gun of ['rivet', 'cutter', 'breaker']) addModel(set, `${hero}_torso_${gun}_${dir}`, heroTorso(suit, trim, helmet, gun), opts);
+      for (const gun of ['rivet', 'cutter', 'heavyMetal']) addModel(set, `${hero}_torso_${gun}_${dir}`, heroTorso(suit, trim, helmet, gun), opts);
     });
     // Collapsed diver, shown between death and respawn.
     addModel(set, `${hero}_down_0`, [

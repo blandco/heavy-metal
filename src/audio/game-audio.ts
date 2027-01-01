@@ -17,7 +17,7 @@ export class GameAudio {
     // The boss's death plays out without music.
     if (world.boss?.beaten) return;
     if (world.metal) this.audio.playMusic('metal');
-    else if (world.breaker) this.audio.playMusic('breaker');
+    else if (world.superWeapon) this.audio.playMusic('superWeapon');
     else {
       const { level, boss } = world.level.data.music ?? { level: 'level', boss: 'boss' };
       this.audio.playMusic((world.boss ? boss : level) as SongName);
@@ -26,12 +26,12 @@ export class GameAudio {
 
   /** Countdown beeps, once per second. */
   update(world: World): void {
-    const ticks = world.status === 'continue' ? world.continueTicksLeft : world.breaker && !world.sequence ? world.breaker.ticksLeft : 0;
+    const ticks = world.status === 'continue' ? world.continueTicksLeft : world.superWeapon && !world.sequence ? world.superWeapon.ticksLeft : 0;
     const second = Math.ceil(ticks / 60);
     if (second === this.lastSecond) return;
     this.lastSecond = second;
     if (world.status === 'continue') this.audio.play('tick');
-    else if (second > 0 && second <= WARN_SECONDS && ticks < modules.breakerTicks) this.audio.play('warn', { volume: 0.7 });
+    else if (second > 0 && second <= WARN_SECONDS && ticks < modules.superWeaponTicks) this.audio.play('warn', { volume: 0.7 });
   }
 
   handle(e: SimEvent, world: World): void {
@@ -42,7 +42,7 @@ export class GameAudio {
       case 'shot':
         if (e.kind === 'rivetGun') a.play('rivet', { pan, volume: 0.5, rate: vary });
         else if (e.kind === 'brineCutter') a.play('cutter', { pan, volume: 0.5, rate: vary });
-        else a.play('breakerShot', { pan, volume: world.metal ? 0.45 : 0.8, rate: vary });
+        else a.play('superWeaponShot', { pan, volume: world.metal ? 0.45 : 0.8, rate: vary });
         break;
       case 'enemyHit': case 'tileHit': a.play('hit', { pan, volume: 0.35, rate: vary }); break;
       case 'shotBlocked': a.play('clank', { pan, volume: 0.4, rate: vary }); break;
@@ -73,8 +73,8 @@ export class GameAudio {
         a.play('nameHit');
         if (e.word === 0) a.playAnnouncer();
         break;
-      case 'breakerBlast': a.play('bigExplosion', { volume: 0.9 }); this.music(world); break;
-      case 'breakerEnded': case 'continued': this.music(world); break;
+      case 'superWeaponBlast': a.play('bigExplosion', { volume: 0.9 }); this.music(world); break;
+      case 'superWeaponEnded': case 'continued': this.music(world); break;
       case 'bossArrived': a.play('bossRoar'); this.music(world); break;
       case 'bossCharge': a.play('bossRoar', { volume: 0.8, rate: 1.2 }); break;
       case 'bossDroppedModule': a.play('slam2', { pan }); break;

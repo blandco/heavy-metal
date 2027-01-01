@@ -59,7 +59,7 @@ export function buildFx() {
     fx[`bullet_brineCutter_${dir}`] = new Sprite(28, 28)
       .paint((x, y) => Math.hypot(x + 6, y) < 13 && Math.hypot(x + 10, y) > 12.5, '#39a9aa', a)
       .paint((x, y) => Math.hypot(x + 6, y) < 12 && Math.hypot(x + 9, y) > 12.2 && Math.abs(y) < 8, '#d9f6ee', a);
-    fx[`bullet_heavyBreaker_${dir}`] = new Sprite(64, 64)
+    fx[`bullet_heavyMetal_${dir}`] = new Sprite(64, 64)
       .paint(ellipse(-8, 0, 21, 13), '#d94a0a', a).paint(ellipse(-3, 0, 19, 15), '#ff7a1a', a)
       .paint(ellipse(2, 0, 15, 12), '#ffd873', a).paint(ellipse(5, 0, 10, 8), '#ffffff', a);
     for (let f = 0; f < 3; f++) {

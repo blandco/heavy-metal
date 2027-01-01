@@ -28,7 +28,7 @@ const arpeggio = (wave: Wave, notes: number[], step: number, length: number, lev
 const RECIPES = {
   rivet: [l('noise', 7000, 900, 0.07, 0.8, { curve: 4 }), l('square', 340, 90, 0.07, 0.5), ...clang(1400, 0.05, 0.25)],
   cutter: [l('noise', 9000, 3000, 0.09, 0.8, { curve: 2 }), l('saw', 900, 260, 0.08, 0.3)],
-  breakerShot: [l('sine', 170, 38, 0.24, 1.2), l('noise', 5000, 300, 0.18, 0.8, { curve: 3 }), l('saw', 420, 60, 0.16, 0.5)],
+  superWeaponShot: [l('sine', 170, 38, 0.24, 1.2), l('noise', 5000, 300, 0.18, 0.8, { curve: 3 }), l('saw', 420, 60, 0.16, 0.5)],
   throwCharge: [l('noise', 1500, 3500, 0.1, 0.4), l('triangle', 240, 420, 0.1, 0.5)],
   explosion: [l('noise', 3800, 90, 0.55, 1.2, { curve: 2.5 }), l('sine', 120, 28, 0.4, 1)],
   bigExplosion: [l('noise', 4500, 60, 1.1, 1.3, { curve: 2 }), l('sine', 95, 22, 0.9, 1.2), ...clang(210, 0.8, 0.3, 0.04)],

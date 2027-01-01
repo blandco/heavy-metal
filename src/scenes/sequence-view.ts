@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { GAME_CONFIG } from '../config/game.config';
 import { settings } from '../settings';
 import { MODULE_IDS } from '../sim/modules';
-import type { BreakerSequence } from '../sim/sequence';
+import type { SuperWeaponSequence } from '../sim/sequence';
 import type { SimEvent } from '../sim/types';
 import { VIEW_H, VIEW_W } from '../sim/world';
 import { ImpactWords } from './impact-words';
@@ -24,7 +24,7 @@ const WORDS = [
   { x: CX - 26, y: 212, angle: -7, scale: 1.3 },
   { x: CX + 16, y: 286, angle: 4, scale: 1.5 },
 ];
-/** Draws the frozen HEAVY BREAKER moment from the sequence's own ticks. */
+/** Draws the frozen HEAVY METAL moment from the sequence's own ticks. */
 export class SequenceView {
   private readonly shade: Phaser.GameObjects.Rectangle;
   private readonly modules: Phaser.GameObjects.Image[];
@@ -69,7 +69,7 @@ export class SequenceView {
     this.flash = flash * (settings.reducedEffects ? 0.05 : 0.2);
   }
 
-  update(sequence: BreakerSequence | null, alpha: number, dt: number): void {
+  update(sequence: SuperWeaponSequence | null, alpha: number, dt: number): void {
     this.flash = Math.max(0, this.flash - dt * 1.4);
     this.flashRect.setAlpha(this.flash);
     this.shake = Math.max(0, this.shake - this.shake * 9 * dt - dt * 2);

@@ -11,10 +11,10 @@ export function applyDamage(target: Damageable, amount: number): { dealt: number
 }
 
 /**
- * HEAVY BREAKER damage against the boss: limited per activation, and never the
+ * HEAVY METAL damage against the boss: limited per activation, and never the
  * finishing blow, so the fight always ends on ordinary weapons.
  */
-export function breakerBossDamage(hp: number, amount: number, alreadyDealt: number, cap: number): number {
+export function superWeaponBossDamage(hp: number, amount: number, alreadyDealt: number, cap: number): number {
   return Math.max(0, Math.min(amount, cap - alreadyDealt, hp - 1));
 }
 

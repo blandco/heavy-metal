@@ -105,7 +105,7 @@ The `foundry` atlas has the same tile frames in its own look, with floors `floor
 | `core_walk_{n}`, `core_enraged_{n}` | 96x96 | 6 each | 48, 62 |
 | `core_leap_0` | 96x96 | 1 | 48, 62 |
 
-`{gun}` is `rivet`, `cutter` or `breaker`. Player 2 uses `hero2_` with the same names. Legs and torso are separate because aim and movement are independent; recoil and bobbing move the torso in code.
+`{gun}` is `rivet`, `cutter` or `heavyMetal`. Player 2 uses `hero2_` with the same names. Legs and torso are separate because aim and movement are independent; recoil and bobbing move the torso in code.
 
 Anchors, frame counts and animation speeds live in `src/data/sprites.json`. Change them there if new art uses different values.
 
@@ -117,7 +117,7 @@ These are unlit and centered on their position. The game tints the white ones.
 | --- | --- | --- | --- |
 | `bullet_rivetGun_{dir}` | 18x18 | 1 | no |
 | `bullet_brineCutter_{dir}` | 28x28 | 1 | no |
-| `bullet_heavyBreaker_{dir}` | 64x64 | 1 | no |
+| `bullet_heavyMetal_{dir}` | 64x64 | 1 | no |
 | `muzzle_{dir}_{n}` | 40x40 | 3 | no |
 | `enemy_bullet_{n}` | 16x16 | 2 | no |
 | `explosion_{n}` | 64x64 | 8 | no |

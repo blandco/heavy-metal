@@ -21,7 +21,7 @@ const SLOT_X = 20;
 const SLOT_Y = VIEW_H - 18;
 const IDLE_SECONDS = 3;
 
-/** Everything drawn above the world: enemy bullets, reticles, readouts and the HEAVY BREAKER sequence. */
+/** Everything drawn above the world: enemy bullets, reticles, readouts and the HEAVY METAL sequence. */
 export class HudScene extends Phaser.Scene {
   private world!: World;
   private view!: WorldView;
@@ -116,7 +116,7 @@ export class HudScene extends Phaser.Scene {
     this.drawPlayers();
     this.drawScore();
     this.drawSlots();
-    this.drawBreaker();
+    this.drawSuperWeapon();
     this.drawChallenge();
     this.drawBoss();
     this.drawTimers();
@@ -181,7 +181,7 @@ export class HudScene extends Phaser.Scene {
   private drawScore(): void {
     const { score } = this.world;
     this.score.setText(String(score.value).padStart(6, '0'));
-    const show = score.multiplier > 1 && !this.world.breaker && !this.world.challenges.active;
+    const show = score.multiplier > 1 && !this.world.superWeapon && !this.world.challenges.active;
     this.chain.setText(show ? `X${score.multiplier}  CHAIN ${score.chain}` : '');
     if (show) this.bar(VIEW_W / 2 - 30, 35, 60, score.chainTicksLeft / scoring.chainTicks, COLOR.orange, 2);
   }
@@ -200,20 +200,20 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
-  private drawBreaker(): void {
-    const { breaker, sequence } = this.world;
-    const on = Boolean(breaker && !sequence);
+  private drawSuperWeapon(): void {
+    const { superWeapon, sequence } = this.world;
+    const on = Boolean(superWeapon && !sequence);
     this.countdown.setVisible(on);
-    if (!breaker || !on) return;
-    const seconds = Math.ceil(breaker.ticksLeft / 60);
+    if (!superWeapon || !on) return;
+    const seconds = Math.ceil(superWeapon.ticksLeft / 60);
     const urgent = seconds <= 5 && (settings.reducedEffects || Math.floor(this.time_ * 5) % 2 === 0);
     this.countdown.setText(String(seconds)).setTint(urgent ? 0xff8a70 : 0xffffff);
-    this.bar(VIEW_W / 2 - 80, 82, 160, breaker.ticksLeft / modulesData.breakerTicks, COLOR.orange, 5);
+    this.bar(VIEW_W / 2 - 80, 82, 160, superWeapon.ticksLeft / modulesData.superWeaponTicks, COLOR.orange, 5);
   }
 
   private drawChallenge(): void {
     const c = this.world.challenges;
-    const on = Boolean(c.active) && !this.world.breaker;
+    const on = Boolean(c.active) && !this.world.superWeapon;
     this.banner.setVisible(on);
     this.bannerSub.setVisible(on);
     if (!c.active || !on) return;
