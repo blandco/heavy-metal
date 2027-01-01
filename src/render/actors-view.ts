@@ -91,9 +91,10 @@ export class PlayerView {
         .setDepth(aim.y < -0.1 ? depth - 0.001 : depth + 0.01).setScale(superWeapon ? 1.8 : 1);
       f.rig.add(mx, my, superWeapon ? 200 : 125, superWeapon ? 0xff8f33 : 0xffc27a, settings.reducedEffects || metal ? 0.6 : 1.3, 4);
     }
-    // A pool of light around the diver and a longer one along the beam.
-    f.rig.add(x, y - 10, 100, LAMP, 0.75 * f.lamps, 10);
-    f.rig.add(x + aim.x * 78, y + aim.y * 78 - 10, 150, LAMP, 1.05 * f.lamps, 9);
+    // A pool of light around the diver and a longer one along the beam. A snuffer shortens both.
+    const lamp = f.world.lamp;
+    f.rig.add(x, y - 10, 60 + 40 * lamp, LAMP, 0.75 * f.lamps, 10);
+    f.rig.add(x + aim.x * 78 * lamp, y + aim.y * 78 * lamp - 10, 150 * lamp, LAMP, 1.05 * f.lamps * lamp, 9);
     if (superWeapon && !metal) f.rig.add(x, y, 190, 0xff7a1a, 0.6 + Math.sin(f.time * 14) * 0.12, 8);
   }
 
@@ -119,6 +120,8 @@ export class ActorsView {
   private readonly players: PlayerView[] = [];
   private readonly enemies: ActorSprite[];
   private readonly boss: ActorSprite;
+  private readonly bossParts: ActorSprite[] = [];
+  private bossPartsUsed = 0;
   private readonly bullets: Phaser.GameObjects.Image[];
   private readonly charges: Phaser.GameObjects.Image[];
   private readonly pickups: ActorSprite[];
@@ -182,9 +185,16 @@ export class ActorsView {
 
   private drawBoss(f: Frame): void {
     const { boss, plan } = f.world;
+    this.bossPartsUsed = 0;
     if (!boss || boss.state === 'gone') this.boss.hide();
-    else BOSS_LOOKS[plan.boss](this.boss, boss, f);
+    else BOSS_LOOKS[plan.boss](this.boss, boss, f, this.bossPart);
+    for (let i = this.bossPartsUsed; i < this.bossParts.length; i++) this.bossParts[i]!.hide();
   }
+
+  private readonly bossPart = (i: number): ActorSprite => {
+    this.bossPartsUsed = Math.max(this.bossPartsUsed, i + 1);
+    return (this.bossParts[i] ??= new ActorSprite(this.scene, 'enemies', sprites.boss.origin));
+  };
 
   private drawProjectiles(f: Frame): void {
     const { bullets, charges } = f.world;

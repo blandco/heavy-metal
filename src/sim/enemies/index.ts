@@ -5,8 +5,11 @@ import type { Behavior } from './behavior';
 import { bearer, husk, lobber, mite } from './foundry';
 import { cart, drill, target, turret, walker } from './mine';
 import { powder } from './powder';
+import { flitter, gas, hive, lurker, snuffer } from './seam';
 
-export const BEHAVIORS: Record<EnemyKind, Behavior> = { walker, turret, drill, target, cart, powder, bearer, lobber, mite, husk };
+export const BEHAVIORS: Record<EnemyKind, Behavior> = {
+  walker, turret, drill, target, cart, powder, bearer, lobber, mite, husk, gas, lurker, flitter, snuffer, hive,
+};
 
 export const enemyRadius = (kind: EnemyKind): number => data[kind].radius;
 

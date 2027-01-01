@@ -1,3 +1,5 @@
+import { TICK_SECONDS } from '../constants';
+import { snapDir } from '../directions';
 import type { Enemy } from '../types';
 import type { World } from '../world';
 
@@ -21,7 +23,7 @@ export interface Behavior {
   onDeath?(e: Enemy, world: World, source: DamageSource): boolean;
 }
 
-export type DamageSource = 'shot' | 'superWeapon' | 'charge' | 'cart' | 'mite';
+export type DamageSource = 'shot' | 'superWeapon' | 'charge' | 'cart' | 'mite' | 'gas';
 
 export function setState(e: Enemy, state: Enemy['state'], timer: number): void {
   e.state = state;
@@ -50,4 +52,15 @@ export function separate(e: Enemy, spacing: number, world: World): void {
       e.y += (dy / d) * 0.6;
     }
   }
+}
+
+/** One step of walking or flying. Only the shieldbearer turns by its own rules. */
+export function advance(e: Enemy, angle: number, speed: number, world: World): void {
+  const step = speed * TICK_SECONDS;
+  e.x += Math.cos(angle) * step;
+  e.y += Math.sin(angle) * step;
+  if (e.kind !== 'bearer') e.dir = snapDir(Math.cos(angle), Math.sin(angle), e.dir);
+  e.anim += step;
+  // Never leave by the sides.
+  e.x = Math.max(20, Math.min(world.level.width - 20, e.x));
 }

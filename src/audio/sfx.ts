@@ -63,6 +63,13 @@ const RECIPES = {
   crumble: [l('noise', 1900, 250, 0.3, 1.1, { curve: 1.8 })],
   splash: [l('noise', 1600, 3800, 0.16, 0.5, { attack: 0.02 })],
   bossRoar: [l('saw', 70, 44, 1, 0.9, { attack: 0.08, curve: 1 }), l('square', 104, 63, 1, 0.45, { attack: 0.08, curve: 1 }), l('noise', 800, 300, 0.9, 0.6)],
+  hiss: [l('noise', 7000, 3500, 0.34, 0.8, { attack: 0.02, curve: 0.9 })],
+  gasBurn: [l('noise', 900, 2600, 0.5, 1.2, { attack: 0.05, curve: 1.6 }), l('sine', 85, 36, 0.45, 1)],
+  dive: [l('saw', 900, 260, 0.34, 0.4, { attack: 0.03, curve: 1 }), l('square', 1260, 380, 0.34, 0.16, { attack: 0.03, curve: 1 })],
+  lampOn: [l('noise', 3000, 7000, 0.12, 0.4, { attack: 0.02 }), ...arpeggio('triangle', [587, 880], 0.07, 0.22, 0.5)],
+  lampOut: [l('noise', 2400, 500, 0.3, 0.6), l('triangle', 440, 200, 0.26, 0.5)],
+  plate: [l('triangle', 440, 440, 0.34, 0.8, { curve: 1.6 }), l('sine', 880, 880, 0.24, 0.3)],
+  plateWrong: [l('saw', 130, 92, 0.34, 0.7, { curve: 1.2 }), l('square', 139, 98, 0.34, 0.4, { curve: 1.2 })],
   extraLife: arpeggio('square', [523, 784, 659, 1047], 0.09, 0.18, 0.4),
 } satisfies Record<string, Layer[]>;
 

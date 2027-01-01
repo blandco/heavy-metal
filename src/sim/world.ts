@@ -85,6 +85,12 @@ export class World {
   readonly metal: boolean;
   continuesLeft: number;
   continueTicksLeft = 0;
+  /** How well the lamps burn, 0..1. A snuffer in reach turns them down. */
+  lamp = 1;
+  /** Raised each tick by every snuffer that is smothering the lamps. */
+  snuffed = false;
+  /** The last gunshot: what things that hunt by sound go for. */
+  noise: { x: number; y: number; player: number; tick: number } | null = null;
   /** Set from the announcer clip, so METAL lands on its word. */
   secondBeatTicks = 44;
   /** Debug only. */
@@ -324,8 +330,11 @@ export class World {
     this.stepSpawns();
     this.stepBullets();
     this.stepCharges();
+    this.snuffed = false;
     // A blast can remove several machines at once, so the index may run past the end.
     for (let i = this.enemies.count - 1; i >= 0; i--) if (i < this.enemies.count) this.stepEnemyAt(i);
+    const lamp = this.snuffed ? playerData.lamp.snuffed : 1;
+    this.lamp += Math.max(-playerData.lamp.fade, Math.min(playerData.lamp.fade, lamp - this.lamp));
     this.boss?.step(this);
     // Clearing the level ends the tick, so nothing can overturn the win.
     if (this.status !== 'playing') return;
@@ -346,12 +355,24 @@ export class World {
     for (const pool of [this.bullets, this.enemyBullets, this.enemies, this.charges, this.lobs]) {
       for (let i = 0; i < pool.count; i++) still(pool.items[i]!);
     }
-    if (this.boss) still(this.boss);
+    this.boss?.settle();
     this.prevCamY = this.camY;
   }
 
   inView(x: number, y: number, margin: number): boolean {
     return x > -margin && x < VIEW_W + margin && y > this.camY - margin && y < this.camY + VIEW_H + margin;
+  }
+
+  /** Whether a player's lamp falls on a point. */
+  inLamplight(x: number, y: number): boolean {
+    const { near, reach, halfAngle } = playerData.lamp;
+    return this.players.some((p) => {
+      if (p.state !== 'active') return false;
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (d < near) return true;
+      const off = Math.atan2(y - p.y, x - p.x) - DIR_ANGLES[p.aim]!;
+      return d < reach * this.lamp && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < halfAngle && this.level.clearLine(p.x, p.y, x, y);
+    });
   }
 
   /** Rows scrolled since the start. */
@@ -404,9 +425,11 @@ export class World {
     while (!this.challenges.active && this.waves[0] && this.waves[0].row <= this.progressRows) {
       const wave = this.waves.shift()!;
       for (const col of wave.cols) {
-        const y = wave.kind === 'drill' ? this.camY + 60 : this.camY - 18;
+        // Some things wait until you have gone past.
+        const y = wave.behind ? this.camY + VIEW_H + 18 : wave.kind === 'drill' ? this.camY + 60 : this.camY - 18;
         const x = this.freeColumnNear((col + 0.5) * TILE, y);
         for (let i = 0; i < (wave.pack ?? 1); i++) this.spawnEnemy(wave.kind as EnemyKind, x + (i % 2 ? 9 : -9) * Math.min(1, i), y - i * 7, false);
+        if (wave.behind) this.events.push({ type: 'lurkerStir', x, y: this.camY + VIEW_H });
       }
     }
   }
@@ -514,8 +537,9 @@ export class World {
   private pushFromBoss(p: Player): void {
     const boss = this.boss!;
     if (!boss.overlaps(p.x, p.y, playerData.hurtRadius)) return;
+    const from = boss.centerNear(p.x, p.y);
     // Contact damage lands in touchPlayers; this only stops walking through it.
-    p.x += p.x < boss.x ? -4 : 4;
+    p.x += p.x < from.x ? -4 : 4;
   }
 
   private fire(p: Player): void {
@@ -531,6 +555,7 @@ export class World {
       y = p.y + dir.y * 8;
     }
     this.events.push({ type: 'shot', x, y, dir: p.aim, kind, player: p.id });
+    this.noise = { x: p.x, y: p.y, player: p.id, tick: this.tick };
     for (const offset of weapon.angles) {
       const b = this.bullets.spawn();
       if (!b) return;
@@ -649,6 +674,30 @@ export class World {
     // A mite that got this far beat the player, so it scores nothing.
     this.removeEnemy(e, source === 'mite' ? 0 : this.killPoints(e));
     this.explode(x, y, radius, damage, source);
+    this.burnPlayers(x, y, radius);
+  }
+
+  /** Takes a machine out of play with no bang and no points. */
+  dismiss(e: Enemy): void {
+    this.enemies.release(this.enemies.items.indexOf(e));
+  }
+
+  /** Sets off anything that burns or blows within a radius, without hurting other machines. */
+  ignite(x: number, y: number, radius: number): void {
+    for (let i = 0; i < this.enemies.count; i++) {
+      const e = this.enemies.items[i]!;
+      if (e.kind === 'gas' && e.hp > 0 && Math.hypot(e.x - x, e.y - y) < radius + enemyRadius('gas')) this.hurtEnemy(i, e.hp, 'gas');
+    }
+  }
+
+  /** Fire: hurts everyone inside it, a little at a time. */
+  scorch(source: Enemy, radius: number, damage: number): void {
+    const { x, y } = source;
+    for (let i = this.enemies.count - 1; i >= 0; i--) {
+      const e = this.enemies.items[i]!;
+      if (e !== source && e.hp > 0 && Math.hypot(e.x - x, e.y - y) < radius + enemyRadius(e.kind)) this.hurtEnemy(i, damage, 'gas');
+    }
+    if (this.boss?.overlaps(x, y, radius)) this.boss.hit(damage, 'gas', this);
     this.burnPlayers(x, y, radius);
   }
 

@@ -77,6 +77,17 @@ export abstract class Boss implements Moving {
     return dx * dx + dy * dy <= radius * radius;
   }
 
+  /** The middle of whichever part is closest to a point. */
+  centerNear(_x: number, _y: number): { x: number; y: number } {
+    return this;
+  }
+
+  /** Ends the last move, so nothing is drawn sliding while it stands still. */
+  settle(): void {
+    this.prevX = this.x;
+    this.prevY = this.y;
+  }
+
   /** Returns the damage dealt. */
   hit(amount: number, source: DamageSource, world: World): number {
     if (!this.fighting) return 0;
@@ -106,8 +117,7 @@ export abstract class Boss implements Moving {
   }
 
   step(world: World): void {
-    this.prevX = this.x;
-    this.prevY = this.y;
+    this.settle();
     this.anim++;
     if (this.flash > 0) this.flash--;
     this.timer--;

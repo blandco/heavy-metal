@@ -136,7 +136,7 @@ export class WorldView {
           fx.shards(e.x, e.y, 10, 0x86eadb);
           fx.flash(e.x, e.y, 140, 0x4fd0c6, 1.5, 0.35);
           fx.shockwave(e.x, e.y, 0.5, 0x4fd0c6, 0.3);
-        } else if (e.kind !== 'powder') fx.explosion(e.x, e.y, e.kind === 'cart' ? 1.4 : e.kind === 'mite' ? 0.45 : e.kind === 'walker' ? 0.85 : 1);
+        } else if (e.kind !== 'powder') fx.explosion(e.x, e.y, e.kind === 'cart' ? 1.4 : e.kind === 'mite' || e.kind === 'flitter' ? 0.45 : e.kind === 'walker' ? 0.85 : 1);
         break;
       case 'explosion':
         fx.explosion(e.x, e.y, e.radius > 80 ? 1.9 : e.radius < 40 ? 0.75 : 1.35);
@@ -152,6 +152,17 @@ export class WorldView {
         break;
       case 'switchHit': fx.shockwave(e.x, e.y, 0.8, 0x86eadb, 0.35); fx.shake(1.5); break;
       case 'liftHit': fx.sparks(e.x, e.y, 0, Math.PI, 8, 0xffffff); fx.shake(1.5); break;
+      case 'gasVent': fx.smoke(e.x, e.y, 5, 0xb9d84a); break;
+      case 'gasHiss': fx.sparks(e.x, e.y, 0, Math.PI, 8, 0xffe79c); break;
+      case 'gasBurn':
+        for (let i = 0; i < 6; i++) fx.explosion(e.x + Math.cos(i * 1.05) * e.radius * 0.55, e.y + Math.sin(i * 1.05) * e.radius * 0.55, 0.55);
+        fx.shockwave(e.x, e.y, e.radius / 62, 0xffa63d, 0.35);
+        break;
+      case 'flitterDive': fx.puff(e.x, e.y - 14, 0xff9c70); break;
+      case 'lampLit': fx.shockwave(e.x, e.y, 0.8, 0xffe79c, 0.35); fx.sparks(e.x, e.y - 12, 0, Math.PI, 8, 0xffe79c); break;
+      case 'lampOut': fx.smoke(e.x, e.y - 14, 5, 0x526973); break;
+      case 'plateHit': fx.shockwave(e.x, e.y, 0.6, [0xff8f33, 0x4fd0c6, 0x8d62f0, 0x37c47a][e.note] ?? 0xffffff, 0.35); break;
+      case 'plateWrong': fx.sparks(e.x, e.y, 0, Math.PI, 14, 0xff5a4d); fx.shake(2); break;
       case 'miteLit': fx.sparks(e.x, e.y, 0, Math.PI, 5, 0xffd873); break;
       case 'fuseLit': fx.sparks(e.x, e.y, 0, Math.PI, 12, 0xffd873); break;
       case 'enemyShot': fx.puff(e.x, e.y, 0xff5a86); break;
@@ -208,6 +219,12 @@ export class WorldView {
         fx.shockwave(e.x, e.y, 2, 0xffd873, 0.45);
         fx.flash(e.x, e.y, 260, 0xffd873, 1.4, 0.4);
         fx.shake(7);
+        break;
+      case 'bossSplit':
+        fx.explosion(e.x, e.y, 1.9);
+        fx.shards(e.x, e.y, 22, 0x838b98, 1.8);
+        fx.shockwave(e.x, e.y, 3, 0xff8f33, 0.5);
+        fx.shake(9);
         break;
       case 'bossPour': fx.shake(5); break;
       case 'bossStage':

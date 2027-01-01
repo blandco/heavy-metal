@@ -7,5 +7,9 @@
   "chain": { "title": "CARTS ONLY: BLOW UP THE HULKS", "module": "coil", "ticks": 1320, "husks": 3, "cartPace": 1.5, "cartGapTicks": 40 },
   "lift": { "title": "HOLD THE LIFT", "module": "lens", "ticks": 660, "hp": 16, "radius": 22, "waveGapTicks": 150, "bearerWave": 2, "biteTicks": 48 },
   "switches": { "title": "HIT THE LIT SWITCHES", "module": "piston", "ticks": 840, "count": 4, "radius": 24, "legs": [150, 330], "ringBullets": 8, "bulletSpeed": 80 },
-  "overheat": { "title": "STAY OUT OF THE SLAG", "module": "core", "ticks": 560, "startRadius": 250, "endRadius": 62, "closeTicks": 360, "drift": [70, 34], "maxBurns": 3 }
+  "overheat": { "title": "STAY OUT OF THE SLAG", "module": "core", "ticks": 560, "startRadius": 250, "endRadius": 62, "closeTicks": 360, "drift": [70, 34], "maxBurns": 3 },
+  "lamps": { "title": "LIGHT ALL FOUR LAMPS", "module": "coil", "ticks": 1080, "count": 4, "radius": 24, "burnTicks": 560, "legs": [110, 260], "flitterGapTicks": 240 },
+  "plates": { "title": "WATCH, THEN REPEAT", "module": "lens", "ticks": 1080, "plates": 4, "steps": 4, "radius": 20, "legs": [90, 220], "leadTicks": 30, "showTicks": 34, "ringBullets": 8, "bulletSpeed": 80 },
+  "lantern": { "title": "GUARD THE LANTERN", "module": "piston", "ticks": 780, "hp": 14, "radius": 18, "waveGapTicks": 150, "biteTicks": 40, "travel": [96, 544] },
+  "brood": { "title": "GAS ONLY: BURN THE NESTS", "module": "core", "ticks": 1320, "hives": 3, "ventGapTicks": 70, "hatchGapTicks": 230, "maxFlitters": 3 }
 }

@@ -1,4 +1,5 @@
 {
   "mine": { "tileset": "terrain", "propLight": "#4fd0c6", "propDebris": "#86eadb", "pillarDebris": "#b7c7c7", "background": "#0b1a24", "dust": "#e8f2ee", "shaft": "#ffffff" },
-  "foundry": { "tileset": "foundry", "propLight": "#ff8a2a", "propDebris": "#ffa63d", "pillarDebris": "#838b98", "background": "#15100f", "dust": "#ffb066", "shaft": "#ffb27a" }
+  "foundry": { "tileset": "foundry", "propLight": "#ff8a2a", "propDebris": "#ffa63d", "pillarDebris": "#838b98", "background": "#15100f", "dust": "#ffb066", "shaft": "#ffb27a" },
+  "seam": { "tileset": "seam", "propLight": "#37c47a", "propDebris": "#7cf0a2", "pillarDebris": "#a27a52", "background": "#07080b", "dust": "#9aa3b5", "shaft": "#56608a" }
 }

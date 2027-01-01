@@ -3,7 +3,7 @@ import { TICK_SECONDS } from '../constants';
 import { roll } from '../enemies/powder';
 import type { World } from '../world';
 import type { Challenges, Pad } from './index';
-import type { ChallengeRules } from './rules';
+import { trail, type ChallengeRules } from './rules';
 
 /** Distance of the two cart runs below the top of the view. */
 const RUNS = [96, 186];
@@ -95,18 +95,7 @@ function sendWave(wave: number, world: World): void {
 /** Step on four switches in order. Each one answers with a slow ring of shots. */
 export const switches: ChallengeRules = {
   start(c, pad, world) {
-    // Each leg is a real run, but never so long that the clock decides it.
-    const spots = world.openSpots(pad, 16, 60, 90);
-    const [shortest, longest] = data.switches.legs as [number, number];
-    let from: { x: number; y: number } = pad;
-    for (let i = 0; i < data.switches.count && spots.length > 0; i++) {
-      const at = spots.findIndex((s) => {
-        const leg = Math.hypot(s.x - from.x, s.y - from.y);
-        return leg > shortest && leg < longest;
-      });
-      from = spots.splice(Math.max(0, at), 1)[0]!;
-      c.switches.push({ ...from, hit: false });
-    }
+    for (const s of trail(pad, world, data.switches.count, data.switches.legs as [number, number])) c.switches.push({ ...s, hit: false });
     c.remaining = c.switches.length;
   },
   step(c, _pad, world) {

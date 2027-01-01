@@ -6,6 +6,8 @@ import type { SongName } from './music';
 
 const SLAMS = ['slam1', 'slam2', 'slam3', 'slam4'] as const;
 const WARN_SECONDS = 5;
+/** One pitch per floor plate, so the pattern can be learned by ear. */
+const PLATE_RATES = [1, 1.26, 1.5, 2];
 
 /** Turns game events into sound. */
 export class GameAudio {
@@ -81,6 +83,16 @@ export class GameAudio {
       case 'lobLaunched': a.play('lob', { pan, volume: 0.6, rate: vary }); break;
       case 'lobLanded': a.play('erupt', { pan, volume: 0.7, rate: vary * 0.85 }); break;
       case 'miteLit': a.play('skitter', { pan, volume: 0.5, rate: vary }); break;
+      case 'gasVent': a.play('hiss', { pan, volume: 0.3, rate: 0.7 }); break;
+      case 'gasHiss': a.play('hiss', { pan, volume: 0.6 }); break;
+      case 'gasBurn': a.play('gasBurn', { pan, volume: 0.9, rate: vary }); break;
+      case 'lurkerStir': a.play('skitter', { pan, volume: 0.7, rate: 0.55 }); break;
+      case 'flitterDive': a.play('dive', { pan, volume: 0.45, rate: vary }); break;
+      case 'lampLit': a.play('lampOn', { pan, rate: 1 + (3 - e.left) * 0.12 }); break;
+      case 'lampOut': a.play('lampOut', { pan }); break;
+      case 'plateShown': case 'plateHit': a.play('plate', { pan, rate: PLATE_RATES[e.note]! }); break;
+      case 'plateWrong': a.play('plateWrong', { pan }); break;
+      case 'bossSplit': a.play('bigExplosion'); a.play('bossRoar', { rate: 1.3 }); break;
       case 'switchHit': a.play('switchOn', { pan, rate: 1 + (3 - e.left) * 0.12 }); break;
       case 'liftHit': a.play('clank', { pan, volume: 0.8, rate: 0.6 }); break;
       case 'bossCracked': a.play('slam3', { pan }); a.play('crumble', { pan }); break;

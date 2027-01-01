@@ -31,5 +31,22 @@
     "hp": 8, "radius": 9, "speed": 104, "points": 50, "contactDamage": false,
     "spacing": 20, "weave": 0.8, "triggerRange": 30, "fuseTicks": 22, "blastRadius": 32, "blastDamage": 30
   },
-  "husk": { "hp": 10, "radius": 15, "speed": 0, "points": 150, "contactDamage": false }
+  "husk": { "hp": 10, "radius": 15, "speed": 0, "points": 150, "contactDamage": false },
+  "gas": {
+    "hp": 5, "radius": 24, "speed": 30, "points": 0, "contactDamage": false,
+    "fuseTicks": 16, "chainFuseTicks": 9, "burnTicks": 42, "burnGapTicks": 7, "burnRadius": 66, "burnDamage": 34
+  },
+  "lurker": {
+    "hp": 40, "radius": 15, "speed": 84, "points": 200, "contactDamage": true,
+    "spacing": 34, "thawTicks": 12
+  },
+  "flitter": {
+    "hp": 10, "radius": 10, "speed": 112, "points": 100, "contactDamage": true,
+    "spacing": 30, "distance": 120, "circleTicks": [70, 130], "aimTicks": 26, "diveSpeed": 265, "diveTicks": 46
+  },
+  "snuffer": {
+    "hp": 60, "radius": 16, "speed": 40, "points": 300, "contactDamage": true,
+    "spacing": 60, "distance": 165, "reach": 260, "idleTicks": 120, "aimTicks": 34, "bulletSpeed": 92, "spread": [-0.4, 0, 0.4]
+  },
+  "hive": { "hp": 60, "radius": 17, "speed": 0, "points": 250, "contactDamage": false }
 }

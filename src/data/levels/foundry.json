@@ -4,7 +4,7 @@
   "boss": "foundryHeart",
   "music": { "level": "foundry", "boss": "heart" },
   "pads": { "1": "chain", "2": "lift", "3": "switches", "4": "overheat" },
-  "outro": "The core is dark. The mine is quiet again.",
+  "outro": "The core is dark. Below it, something keeps digging.",
   "parSeconds": 240,
   "zones": [
     { "fromRow": 0, "floor": "iron", "ambient": "#8d8a92", "lamps": 0.6 },

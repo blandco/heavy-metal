@@ -27,5 +27,16 @@
       "leap": { "warnTicks": 44, "airTicks": 34, "repeats": 2, "enragedRepeats": 3, "radius": 46, "ringBullets": 14, "bulletSpeed": 104, "stuckTicks": 52 },
       "restTicks": 40
     }
+  },
+  "blindAuger": {
+    "name": "The Blind Auger", "short": "the Auger",
+    "hint": "It hunts by sound: fire, move, and lure it into the gas",
+    "hp": 4600, "halfWidth": 24, "halfHeight": 24, "points": 15000,
+    "introTicks": 150, "defeatTicks": 190, "enrageFraction": 0.25,
+    "armor": 0.22, "crackTicks": 280, "segments": 8, "halfSegments": 5, "spacing": 27, "radius": 21, "segmentRadius": 17,
+    "crawl": { "speed": 74, "splitSpeed": 88, "turn": 0.045, "ticks": 190, "splitTicks": 150, "rattleGapTicks": 62, "bulletSpeed": 96 },
+    "charge": { "warnTicks": 46, "commitTicks": 14, "speed": 400, "maxTicks": 90, "stuckTicks": 44, "ringBullets": 10, "bulletSpeed": 100, "repeats": 2, "splitRepeats": 1 },
+    "deafTicks": 240,
+    "gas": { "gapTicks": 150, "max": 4, "away": 96 }
   }
 }

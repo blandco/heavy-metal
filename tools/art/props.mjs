@@ -40,6 +40,10 @@ const PAD_ICONS = {
   chain: [box('dark', 0, 0, 8, 10, 6.5, 4, 1.4), rod('orange', [-5, 0, 10], [-5, 0, 17], 3), rod('orange', [3, 0, 10], [3, 0, 17], 3), ball('hot', -1, 0, 20, 2.4)],
   lift: [tube('teal', [-7, 0, 10], [6, 0, 10], 6), ring('brass', -3, 0, 10, 6.4, 1.4, 'x'), ring('brass', 2, 0, 10, 6.4, 1.4, 'x'), ball('crystal', 8, 0, 10, 2, 4, 4)],
   switches: [tube('steel', [0, 0, 3], [0, 0, 6], 9), tube('hot', [0, 0, 6], [0, 0, 9], 6)],
+  lamps: [tube('brass', [0, 0, 3], [0, 0, 6], 7), ball('lamp', 0, 0, 12, 5, 5, 6), ring('brass', 0, 0, 18, 3, 1.2)],
+  plates: [[-5, -5, 'ember'], [5, -5, 'aqua'], [-5, 5, 'violet'], [5, 5, 'fungus']].map(([x, y, mat]) => box(mat, x, y, 5, 4, 4, 2, 0.8)),
+  lantern: [ball('lamp', 0, 0, 9, 4.6), ring('steel', 0, 0, 9, 7, 1.3, 'x'), ring('steel', 0, 0, 9, 7, 1.3, 'y'), box('dark', 0, 0, 17, 4, 4, 1.4)],
+  brood: [ball('shale', 0, 0, 7, 8, 7, 7), ball('fungus', 3, 5, 9, 2.4), ball('fungus', -4, 5, 6, 1.9), ball('hot', 0, 1, 16, 2.6, 2.6, 4)],
   overheat: [ball('hot', 0, 2, 7, 6, 6, 5), ball('hot', -1, 0, 13, 4, 4, 5), ball('lamp', 0, 3, 8, 3, 3, 4)],
 };
 

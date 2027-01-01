@@ -7,6 +7,8 @@ import { settings } from '../settings';
 import { flicker, type ActorSprite, type Frame } from './actor-sprite';
 import { DEPTH, actorDepth } from './depth';
 
+const LURKER_EYES = 0xffe79c;
+
 /** Draws one machine at an interpolated position, and asks for its lights. */
 type Look = (sprite: ActorSprite, e: Enemy, f: Frame, at: { x: number; y: number }) => void;
 
@@ -81,6 +83,38 @@ export const ENEMY_LOOKS: Record<EnemyKind, Look> = {
     sprite.show(`mite_run_${DIR_NAMES[e.dir]}_${Math.floor(e.anim / sprites.mite.pixelsPerFrame) % sprites.mite.frames}`, x, y, actorDepth(y, f.camY),
       { glow: 0.9, flash: e.flash > 0 || (lit && e.timer % 6 < 3), shadow: 0.5 });
     f.rig.add(x, y - 4, lit ? 90 : 40, 0xffa63d, lit ? 1.2 : 0.5, lit ? 2.5 : 0.3);
+  },
+  /** Only the crack in the floor. The cloud over it is drawn with the other hazards. */
+  gas(sprite, _e, _f, { x, y }) {
+    sprite.use('seam', sprites.switch.origin);
+    sprite.show('vent_0', x, y, DEPTH.pad, { glow: 0.9, shadow: 0 });
+  },
+  lurker(sprite, e, f, { x, y }) {
+    sprite.use('seam', sprites.machine.origin);
+    const { frames: n, pixelsPerFrame } = sprites.lurker;
+    // Its eyes stay bright in the dark, so it can always be seen coming.
+    sprite.show(`lurker_walk_${DIR_NAMES[e.dir]}_${Math.floor(e.anim / pixelsPerFrame) % n}`, x, y, actorDepth(y, f.camY), { glow: 1, flash: e.flash > 0 });
+    f.rig.add(x, y - 10, 42, LURKER_EYES, e.state === 'walk' ? 0.9 : 0.5, 0.8);
+  },
+  flitter(sprite, e, f, { x, y }) {
+    sprite.use('seam', sprites.flitter.origin);
+    const { frames: n, frameTicks, height } = sprites.flitter;
+    const up = height + Math.sin(f.time * 6 + e.id) * 2 - (e.state === 'dive' ? 8 : 0);
+    const aiming = e.state === 'aim';
+    sprite.show(`flitter_fly_${DIR_NAMES[e.dir]}_${Math.floor(e.anim / frameTicks) % n}`, x, Math.round(y - up), actorDepth(y, f.camY) + 1, { glow: aiming ? 0.8 + flicker(f.time * 40) * 0.2 : 0.8, flash: e.flash > 0, shadow: 0 });
+    f.rig.add(x, y - up, aiming ? 70 : 36, 0xff3b3b, aiming ? 1 : 0.5, aiming ? 2 : 0.3);
+  },
+  snuffer(sprite, e, f, { x, y }) {
+    sprite.use('seam', sprites.snufferBody.origin);
+    const { frames: n, frameTicks } = sprites.snuffer;
+    const aiming = e.state === 'aim';
+    sprite.show(aiming ? `snuffer_aim_${DIR_NAMES[e.dir]}_0` : `snuffer_idle_${DIR_NAMES[e.dir]}_${Math.floor(e.anim / frameTicks) % n}`, x, Math.round(y + Math.sin(f.time * 2 + e.id) * 2), actorDepth(y, f.camY), { glow: 1, flash: e.flash > 0, shadow: 1.1 });
+    f.rig.add(x, y - 14, aiming ? 100 : 78, 0x8d62f0, aiming ? 1.3 : 0.9, 2.5);
+  },
+  hive(sprite, e, f, { x, y }) {
+    sprite.use('seam', sprites.machine.origin);
+    sprite.show(`hive_${Math.floor(e.anim / 9) % 4}`, x, y, actorDepth(y, f.camY), { glow: 0.9, flash: e.flash > 0 });
+    f.rig.add(x, y - 8, 96, 0x37c47a, 1, 2.5);
   },
   husk(sprite, e, f, { x, y }) {
     sprite.use('foundry', sprites.machine.origin);

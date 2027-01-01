@@ -2,10 +2,9 @@ import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 
+const { lit, unlit } = JSON.parse(readFileSync('src/data/atlases.json', 'utf8'));
 
-const names = readFileSync('src/data/atlases.json', 'utf8').match(/heroes|enemies|props|terrain|foundry|fx/g);
-
-describe.each([...new Set(names)])('atlas %s', (name) => {
+describe.each([...lit, ...unlit])('atlas %s', (name) => {
   it('has something drawn in every frame', () => {
     const png = PNG.sync.read(readFileSync(`public/atlases/${name}.png`));
     const { frames } = JSON.parse(readFileSync(`public/atlases/${name}.json`, 'utf8'));

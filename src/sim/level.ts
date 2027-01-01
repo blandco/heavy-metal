@@ -18,7 +18,7 @@ export interface LevelData {
   parSeconds?: number;
   /** Rows are counted from the bottom, where the players start. */
   zones: { fromRow: number; floor: string; ambient: string; lamps: number }[];
-  waves: { row: number; kind: string; cols: number[]; pack?: number }[];
+  waves: { row: number; kind: string; cols: number[]; pack?: number; behind?: boolean }[];
   /** Top row first, 20 characters each. */
   rows: string[];
 }
@@ -68,6 +68,7 @@ type Entity = { enemy: EnemyKind; tile?: string } | { pickup: PickupKind; tile?:
 export const ENTITIES: Record<string, Entity> = {
   B: { enemy: 'bearer' }, L: { enemy: 'lobber' }, M: { enemy: 'mite' },
   W: { enemy: 'walker' }, T: { enemy: 'turret' }, D: { enemy: 'drill' },
+  G: { enemy: 'gas' }, U: { enemy: 'lurker' }, F: { enemy: 'flitter' }, S: { enemy: 'snuffer' },
   x: { enemy: 'powder' }, X: { enemy: 'powder', tile: '=' }, V: { enemy: 'powder', tile: '|' },
   r: { pickup: 'rivetGun' }, b: { pickup: 'brineCutter' }, d: { pickup: 'charges' }, h: { pickup: 'armor' },
   1: { pad: true }, 2: { pad: true }, 3: { pad: true }, 4: { pad: true },
@@ -124,6 +125,13 @@ export class Level {
   safeAt(col: number, row: number): boolean {
     const tile = TILES[this.tileAt(col, row)]!;
     return !tile.solid && !tile.burns;
+  }
+
+  /** Whether nothing solid stands between two points. */
+  clearLine(x0: number, y0: number, x1: number, y1: number): boolean {
+    const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 12);
+    for (let i = 1; i < steps; i++) if (this.solidAtPoint(x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps)) return false;
+    return true;
   }
 
   ruleAtPoint(x: number, y: number): TileRule {

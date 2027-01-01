@@ -1,4 +1,5 @@
 import type { Boss } from './boss';
+import { BlindAuger } from './blind-auger';
 import { Dredger } from './dredger';
 import { FoundryHeart } from './foundry-heart';
 
@@ -6,6 +7,7 @@ import { FoundryHeart } from './foundry-heart';
 export const BOSSES = {
   dredger: (hpScale: number): Boss => new Dredger(hpScale),
   foundryHeart: (hpScale: number): Boss => new FoundryHeart(hpScale),
+  blindAuger: (hpScale: number): Boss => new BlindAuger(hpScale),
 };
 export type BossId = keyof typeof BOSSES;
 export type { Boss };

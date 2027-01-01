@@ -100,6 +100,7 @@ export class HudScene extends Phaser.Scene {
       if (hint && !this.world.metal) this.showToast(hint, 5);
       else if (this.world.bossHasModules) this.showToast(`Hit ${short} to knock loose the missing modules`, 5);
     } else if (e.type === 'bossCracked') this.showToast('Armor cracked: open fire', 1.6);
+    else if (e.type === 'bossSplit') this.showToast('It broke in two: no more armor', 2.4);
     else if (e.type === 'moduleExpired') this.showToast(`${e.module} lost`);
     else if (e.type === 'partnerPulled') this.showToast(`P${e.player + 1} pulled along: stay together`);
     else if (e.type === 'challengeFailed') this.showToast('Challenge failed: the pad will reset');

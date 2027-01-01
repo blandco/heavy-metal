@@ -1,5 +1,6 @@
 import sprites from '../data/sprites.json';
 import type { Boss, BossId } from '../sim/bosses';
+import { BlindAuger } from '../sim/bosses/blind-auger';
 import { FoundryHeart } from '../sim/bosses/foundry-heart';
 import { settings } from '../settings';
 import { flicker, lerp, type ActorSprite, type Frame } from './actor-sprite';
@@ -10,7 +11,8 @@ const FLASH_SECONDS = 0.06;
 /** A boss is big and hit constantly, so it flashes at most about twice a second. */
 const FLASH_GAP = 0.45;
 
-type Look = (sprite: ActorSprite, boss: Boss, f: Frame) => void;
+/** @param part more sprites, by number, for a boss in pieces. Those not asked for this frame are hidden. */
+type Look = (sprite: ActorSprite, boss: Boss, f: Frame, part: (i: number) => ActorSprite) => void;
 
 const flashing = (boss: Boss, f: Frame) => boss.flash > 0 && f.time % FLASH_GAP < FLASH_SECONDS;
 const jitter = (on: boolean, f: Frame) =>
@@ -56,5 +58,31 @@ export const BOSS_LOOKS: Record<BossId, Look> = {
     sprite.show(leaping ? 'core_leap_0' : `core_${boss.enraged ? 'enraged' : 'walk'}_${Math.floor(boss.anim / fast) % look.frames}`, at, y - lift,
       actorDepth(y + 12, f.camY) + (leaping ? 5 : 0), { glow: 0.8 + flicker(f.time * 9) * 0.2, flash: flashing(boss, f), shadow: leaping ? 0 : 1.6 });
     f.rig.add(x, y - 16 - lift, boss.enraged ? 270 : 220, boss.enraged ? 0xffd873 : 0xff8a2a, boss.enraged ? 1.5 : 1.2, 8);
+  },
+  blindAuger(sprite, boss, f, part) {
+    if (!(boss instanceof BlindAuger)) return;
+    sprite.hide();
+    const look = sprites.auger;
+    const open = boss.split || boss.cracked > 0;
+    const shown = open && (boss.split || boss.cracked > 60 || Math.floor(boss.cracked / 6) % 2 === 0 || settings.reducedEffects) ? 'cracked' : 'plated';
+    const flash = flashing(boss, f);
+    let used = 0;
+    boss.worms.forEach((w, n) => {
+      const shaking = w.state === 'warn' || boss.state === 'defeated';
+      const fast = w.state === 'charge' || w.state === 'warn' ? look.fastSpinTicks : look.spinTicks;
+      w.segments.forEach((s, i) => {
+        const { x, y } = lerp(s, f.alpha);
+        const ahead = w.segments[i - 1];
+        const angle = ahead ? Math.atan2(ahead.y - s.y, ahead.x - s.x) : w.heading;
+        const dir = ((Math.round(angle / (Math.PI / 8)) % look.dirs) + look.dirs) % look.dirs;
+        const body = part(used++);
+        body.use('seam', look.origin);
+        body.show(i === 0 ? `auger_head_${shown}_${dir}_${Math.floor(boss.anim / fast) % look.spinFrames}` : `auger_body_${shown}_${dir % (look.dirs / 2)}`,
+          x + jitter(shaking, f), y, actorDepth(y, f.camY) + (i === 0 ? 0.01 : 0), { glow: 1, flash, shadow: 1.1 });
+        // A few lights along the body keep all of it readable in the dark.
+        if (i === 0) f.rig.add(x, y - 14, w.state === 'warn' ? 170 : 130, open ? 0xffd873 : 0xffa63d, w.state === 'warn' ? 1.4 : 1, 7);
+        else if ((i + n) % 3 === 0) f.rig.add(x, y - 10, 90, open ? 0xff8a2a : 0xb8a078, 0.8, 5);
+      });
+    });
   },
 };

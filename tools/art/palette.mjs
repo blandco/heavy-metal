@@ -18,7 +18,13 @@ export const RAMPS = {
   crystal: ['#2aa7a5', '#4fd0c6', '#86eadb', '#bff8ec', '#ffffff'],
   iron: ['#15181f', '#242934', '#383e4b', '#565d6b', '#838b98'],
   brick: ['#1e1212', '#33201d', '#4b2f28', '#694538', '#8c6350'],
+  coal: ['#0a0b0f', '#14161c', '#20232b', '#323640', '#59606d'],
+  shale: ['#12121c', '#1e1f30', '#2f3048', '#474a68', '#6f7495'],
+  fungus: ['#12603e', '#1c8f5c', '#35c77c', '#7cf0a2', '#c9ffd4'],
+  violet: ['#4a28a0', '#6a3fd0', '#8d62f0', '#b28cff', '#e2d2ff'],
+  ember: ['#8a3a08', '#c25410', '#ee6a14', '#ff8f33', '#ffb45a'],
+  aqua: ['#0f5a60', '#1f8d90', '#2aa7a5', '#4fd0c6', '#86eadb'],
   hot: ['#d94a0a', '#ff7a1a', '#ffa63d', '#ffd873', '#fff6d0'],
 };
 /** These ramps light themselves: they are copied to the matching _glow frame. */
-export const EMISSIVE = new Set(['lamp', 'eye', 'crystal', 'hot']);
+export const EMISSIVE = new Set(['lamp', 'eye', 'crystal', 'hot', 'fungus', 'violet', 'ember', 'aqua']);

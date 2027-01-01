@@ -131,6 +131,20 @@ export function buildFx() {
     if (d > 90) return 0;
     return d > 87 ? (Math.floor(((Math.atan2(y, x) + Math.PI) / (Math.PI * 2)) * 32) % 2 ? 1 : 0.35) : 0.1;
   });
+  // A bank of gas: soft lumps with a clear edge, because the edge is where it burns.
+  for (let f = 0; f < 3; f++) {
+    fx[`cloud_${f}`] = mask(148, 148, (x, y) => {
+      let a = 0;
+      for (let i = 0; i < 16; i++) {
+        const t = (i / 16) * Math.PI * 2 + f * 0.13;
+        const r = i % 2 ? 46 : 26;
+        a = Math.max(a, 1 - Math.hypot(x - Math.cos(t) * r, y - Math.sin(t) * r) / (21 + rand(i, f + 90) * 7));
+      }
+      const d = Math.hypot(x, y);
+      const body = a > 0.02 ? 0.34 + banded(a, 4) * 0.5 : d < 30 ? 0.4 : 0;
+      return d > 67 ? 0 : Math.max(body, d > 65 ? 0.75 : 0);
+    });
+  }
   // Falling slag, tiled down a lane. Columns run at their own speeds.
   for (let f = 0; f < 4; f++) {
     fx[`pour_${f}`] = new Sprite(62, 64);

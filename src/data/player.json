@@ -12,6 +12,7 @@
   "hurtInvulnerableTicks": 75,
   "respawnTicks": 80,
   "respawnInvulnerableTicks": 150,
+  "lamp": { "near": 52, "reach": 215, "halfAngle": 0.42, "snuffed": 0.42, "fade": 0.03 },
   "chargeStock": 3,
   "chargeMax": 6,
   "chargesPerPickup": 2,

@@ -77,7 +77,7 @@ export interface Charge extends Moving {
 /** Every machine with stats in enemies.json. */
 export type EnemyKind = keyof typeof enemyData;
 export type EnemyState =
-  | 'walk' | 'aim' | 'idle' | 'charge' | 'burst' | 'burrow' | 'warn' | 'surface' | 'dig' | 'roll' | 'fuse';
+  | 'walk' | 'aim' | 'idle' | 'charge' | 'burst' | 'burrow' | 'warn' | 'surface' | 'dig' | 'roll' | 'fuse' | 'burn' | 'dive';
 
 export interface Enemy extends Moving {
   id: number;
@@ -131,6 +131,19 @@ export type SimEvent =
   /** A powder cart is about to blow. */
   | { type: 'fuseLit'; x: number; y: number }
   | { type: 'miteLit'; x: number; y: number }
+  /** A gas pocket seeps out of the floor, is set off, and burns. */
+  | { type: 'gasVent'; x: number; y: number }
+  | { type: 'gasHiss'; x: number; y: number }
+  | { type: 'gasBurn'; x: number; y: number; radius: number }
+  /** Something has come in behind the team. */
+  | { type: 'lurkerStir'; x: number; y: number }
+  | { type: 'flitterDive'; x: number; y: number }
+  | { type: 'lampLit'; x: number; y: number; left: number }
+  | { type: 'lampOut'; x: number; y: number }
+  /** The pattern being shown, then repeated. */
+  | { type: 'plateShown'; x: number; y: number; note: number }
+  | { type: 'plateHit'; x: number; y: number; note: number }
+  | { type: 'plateWrong'; x: number; y: number }
   | { type: 'lobLaunched'; x: number; y: number }
   | { type: 'lobLanded'; x: number; y: number; radius: number }
   | { type: 'switchHit'; x: number; y: number; left: number }
@@ -167,6 +180,8 @@ export type SimEvent =
   /** A boss's armor broke open for a while. */
   | { type: 'bossCracked'; x: number; y: number }
   | { type: 'bossPour' }
+  /** One machine has become two. */
+  | { type: 'bossSplit'; x: number; y: number }
   /** One stage is over and the next is breaking out. */
   | { type: 'bossStage'; x: number; y: number }
   | { type: 'bossReady'; x: number; y: number }

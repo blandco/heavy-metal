@@ -5,8 +5,9 @@ import type { World } from '../world';
 import { chain, lift, overheat, switches } from './foundry';
 import { cart, flood, nest, shatter } from './mine';
 import type { ChallengeRules } from './rules';
+import { brood, lamps, lantern, plates } from './seam';
 
-const RULES = { shatter, nest, flood, cart, chain, lift, switches, overheat } satisfies Record<string, ChallengeRules>;
+const RULES = { shatter, nest, flood, cart, chain, lift, switches, overheat, lamps, plates, lantern, brood } satisfies Record<string, ChallengeRules>;
 export type ChallengeKind = keyof typeof RULES;
 export const isChallenge = (kind: string): kind is ChallengeKind => kind in RULES;
 
@@ -47,11 +48,24 @@ export class Challenges {
   decoy: { x: number; y: number; radius: number; hp: number; maxHp: number; flash: number } | null = null;
   /** Floor switches, in the order they must be hit. */
   readonly switches: { x: number; y: number; hit: boolean }[] = [];
+  /** Lamps to light, with the ticks each has left to burn. */
+  readonly lamps: { x: number; y: number; ticks: number }[] = [];
+  /** Floor plates, and the order to step on them. */
+  readonly plates: { x: number; y: number }[] = [];
+  readonly order: number[] = [];
+  /** Ticks left of the pattern being shown, then how much of it has been repeated. */
+  showing = 0;
+  repeated = 0;
+  /** The plate that is lit right now, or -1. */
+  litPlate = -1;
+  /** Where the next step is, when there is one place to be. */
+  goal: { x: number; y: number } | null = null;
   // Scratch space for the rules of the running challenge.
   toSpawn = 0;
   trackedId = 0;
   direction = 1;
   burns = 0;
+  standing: number[] = [];
   private hitsAtStart = 0;
 
   addPad(kind: ChallengeKind, x: number, y: number): void {
@@ -118,7 +132,9 @@ export class Challenges {
     this.active = pad;
     pad.state = 'active';
     pad.tries++;
-    this.elapsed = this.remaining = this.toSpawn = this.burns = 0;
+    this.elapsed = this.remaining = this.toSpawn = this.burns = this.showing = this.repeated = 0;
+    this.litPlate = -1;
+    this.standing = [];
     this.ticksLeft = data[pad.kind].ticks;
     this.hitsAtStart = totalHits(world.players);
     this.rules()!.start(this, pad, world);
@@ -128,7 +144,10 @@ export class Challenges {
   private finish(pad: Pad, won: boolean, world: World): void {
     this.active = null;
     this.ring = null;
-    this.geysers.length = this.switches.length = 0;
+    this.goal = null;
+    this.showing = 0;
+    this.litPlate = -1;
+    this.geysers.length = this.switches.length = this.lamps.length = this.plates.length = this.order.length = 0;
     this.decoy = null;
     pad.state = won ? 'done' : 'cooldown';
     pad.timer = data.retryTicks;

@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import enemyData from '../data/enemies.json';
 import sprites from '../data/sprites.json';
+import { BlindAuger } from '../sim/bosses/blind-auger';
 import { FoundryHeart } from '../sim/bosses/foundry-heart';
 import { VIEW_H, type World } from '../sim/world';
 import { settings } from '../settings';
@@ -10,6 +11,10 @@ import { DEPTH, actorDepth } from './depth';
 /** Radius of the ring drawn in the "blast" frame. */
 const BLAST_FRAME_RADIUS = 90;
 const LANE_SEGMENTS = 5;
+const CLOUDS = 14;
+const GAS = 0xb9d84a;
+/** Lights for the four floor plates, in order. */
+const PLATE_LIGHTS = [0xff8f33, 0x4fd0c6, 0x8d62f0, 0x37c47a];
 
 /** Floor markings, molten shells, pour lanes, switches and the lift motor. */
 export class HazardsView {
@@ -20,6 +25,9 @@ export class HazardsView {
   private readonly pours: Phaser.GameObjects.Image[];
   private readonly switches: ActorSprite[];
   private readonly generator: ActorSprite;
+  private readonly clouds: Phaser.GameObjects.Image[];
+  private readonly lamps: ActorSprite[];
+  private readonly plates: ActorSprite[];
   private used = 0;
 
   constructor(scene: Phaser.Scene, private readonly world: World) {
@@ -31,6 +39,10 @@ export class HazardsView {
     this.pours = Array.from({ length: 5 * LANE_SEGMENTS }, () => scene.add.image(0, 0, 'fx', 'pour_0').setOrigin(0.5, 0).setDepth(DEPTH.groundFx + 0.2).setVisible(false));
     this.switches = Array.from({ length: 4 }, () => new ActorSprite(scene, 'foundry', sprites.switch.origin, false));
     this.generator = new ActorSprite(scene, 'foundry', sprites.generator.origin);
+    // Unlit, so a cloud and its edge can be seen in the darkest room.
+    this.clouds = Array.from({ length: CLOUDS }, () => scene.add.image(0, 0, 'fx', 'cloud_0').setVisible(false));
+    this.lamps = Array.from({ length: 4 }, () => new ActorSprite(scene, 'seam', sprites.lantern.origin));
+    this.plates = Array.from({ length: 4 }, () => new ActorSprite(scene, 'seam', sprites.switch.origin, false));
   }
 
   update(f: Frame): void {
@@ -38,6 +50,8 @@ export class HazardsView {
     const { challenges, enemies, lobs, boss } = this.world;
     // First, so a crowded floor can never leave it unmarked.
     this.drawHeart(f, boss instanceof FoundryHeart ? boss : null);
+    this.drawGas(f);
+    if (boss instanceof BlindAuger) for (const w of boss.worms) if (w.state === 'warn') this.mark(f, w.heard.x, w.heard.y, 0.34, w.timer, 'blast');
     for (const g of challenges.geysers) this.mark(f, g.x, g.y, 0.6 + g.timer / 70, g.timer);
     for (let i = 0; i < enemies.count; i++) {
       const e = enemies.items[i]!;
@@ -49,8 +63,8 @@ export class HazardsView {
       const l = lobs.items[i]!;
       this.mark(f, l.toX, l.toY, l.radius / BLAST_FRAME_RADIUS, l.ticks - l.age, 'blast');
     }
-    for (; this.used < this.marks.length; this.used++) this.marks[this.used]!.setVisible(false);
     this.drawChallenge(f);
+    for (; this.used < this.marks.length; this.used++) this.marks[this.used]!.setVisible(false);
   }
 
   /** Marks a spot that is about to be dangerous. */
@@ -61,6 +75,26 @@ export class HazardsView {
     image.setFrame(frame).setVisible(true).setPosition(Math.round(x), Math.round(y)).setScale(scale)
       .setAlpha(settings.reducedEffects || Math.floor(timer / 5) % 2 ? 1 : 0.55);
     f.rig.add(x, y, 70, 0xff8f33, 0.8, 2);
+  }
+
+  private drawGas(f: Frame): void {
+    const { enemies } = this.world;
+    let used = 0;
+    for (let i = 0; i < enemies.count && used < CLOUDS; i++) {
+      const e = enemies.items[i]!;
+      if (e.kind !== 'gas' || e.y < f.camY - 80) continue;
+      const { x, y } = lerp(e, f.alpha);
+      const image = this.clouds[used++]!;
+      const grown = Math.min(1, e.anim / 30);
+      const burning = e.state === 'burn';
+      const lit = burning || e.state === 'fuse';
+      const fade = burning ? Math.min(1, e.timer / 14) : 1;
+      image.setVisible(true).setFrame(`cloud_${Math.floor(f.time * (lit ? 12 : 3) + e.id) % sprites.cloud.frames}`).setPosition(x, y)
+        .setTint(burning ? 0xff8a2a : lit ? 0xffe79c : GAS).setBlendMode(burning ? 'ADD' : 'NORMAL').setDepth(DEPTH.projectiles - 1)
+        .setScale(grown * (1 + Math.sin(f.time * 2 + e.id) * 0.015)).setAlpha((burning ? 0.85 + flicker(f.time * 30) * 0.15 : lit ? 0.7 : 0.38) * fade);
+      f.rig.add(x, y, burning ? 190 : 80, burning ? 0xff8a2a : GAS, burning ? 1.7 * fade : 0.45, burning ? 6 : 1);
+    }
+    for (; used < CLOUDS; used++) this.clouds[used]!.setVisible(false);
   }
 
   private drawShells(f: Frame): void {
@@ -116,7 +150,37 @@ export class HazardsView {
       f.rig.add(s.x, s.y, 150, 0xff9a3d, 1.1, 6);
     });
 
+    this.lamps.forEach((sprite, i) => {
+      const lamp = this.world.challenges.lamps[i];
+      if (!lamp) return sprite.hide();
+      // A lamp about to go out gutters, a steady blink with reduced effects.
+      const low = lamp.ticks > 0 && lamp.ticks < 150 && Math.floor(lamp.ticks / (settings.reducedEffects ? 20 : 7)) % 2 === 0;
+      const on = lamp.ticks > 0 && !low;
+      sprite.show(on ? 'lamp_on_0' : 'lamp_off_0', lamp.x, lamp.y, actorDepth(lamp.y, f.camY), { glow: 1 });
+      if (lamp.ticks > 0) f.rig.add(lamp.x, lamp.y - 16, 190, 0xffe79c, low ? 0.5 : 1.4, 7);
+      else {
+        this.mark(f, lamp.x, lamp.y, 0.26, 0, 'blast');
+        f.rig.add(lamp.x, lamp.y - 16, 70, 0x4fd0c6, 0.8, 5);
+      }
+    });
+    const { plates, litPlate, showing } = this.world.challenges;
+    this.plates.forEach((sprite, i) => {
+      const plate = plates[i];
+      if (!plate) return sprite.hide();
+      const stood = showing === 0 && this.world.challenges.standing.includes(i);
+      const on = i === litPlate || stood;
+      sprite.show(`plate_${i}_${on ? 'on' : 'off'}`, plate.x, plate.y, DEPTH.pad, { glow: 1 });
+      f.rig.add(plate.x, plate.y, on ? 170 : 64, PLATE_LIGHTS[i]!, on ? 1.8 : 0.7, 6);
+    });
+
     if (!decoy) return this.generator.hide();
+    if (active?.kind === 'lantern') {
+      this.generator.use('seam', sprites.lantern.origin);
+      this.generator.show('lantern_0', Math.round(decoy.x), Math.round(decoy.y + Math.sin(f.time * 3) * 2), actorDepth(decoy.y, f.camY), { glow: 1, flash: decoy.flash > 0 });
+      f.rig.add(decoy.x, decoy.y - 20, 210, 0xffe79c, 1.5, 8);
+      return;
+    }
+    this.generator.use('foundry', sprites.generator.origin);
     const frame = Math.floor((f.time * 60) / sprites.generator.frameTicks) % sprites.generator.frames;
     this.generator.show(`generator_${frame}`, decoy.x, decoy.y, actorDepth(decoy.y, f.camY), { glow: 0.9, flash: decoy.flash > 0, shadow: 1.5 });
     f.rig.add(decoy.x, decoy.y - 10, 150, 0x86eadb, 0.9, 6);

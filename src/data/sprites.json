@@ -21,5 +21,12 @@
   "switch": { "origin": [0.5, 0.55] },
   "belt": { "frames": 4, "framesPerSecond": 13 },
   "crucible": { "origin": [0.5, 0.625], "frames": 4, "frameTicks": 6 },
-  "core": { "origin": [0.5, 0.645833], "frames": 6, "frameTicks": 5, "fastFrameTicks": 3, "leapHeight": 74 }
+  "core": { "origin": [0.5, 0.645833], "frames": 6, "frameTicks": 5, "fastFrameTicks": 3, "leapHeight": 74 },
+  "lurker": { "frames": 4, "pixelsPerFrame": 6 },
+  "flitter": { "origin": [0.5, 0.65], "frames": 4, "frameTicks": 2, "height": 16 },
+  "snufferBody": { "origin": [0.5, 0.694444] },
+  "snuffer": { "frames": 4, "frameTicks": 9 },
+  "cloud": { "frames": 3, "radius": 66 },
+  "lantern": { "origin": [0.5, 0.75] },
+  "auger": { "origin": [0.5, 0.625], "dirs": 16, "spinFrames": 2, "spinTicks": 4, "fastSpinTicks": 2 }
 }
